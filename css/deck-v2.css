@@ -70,8 +70,9 @@ html.deck-v2 .filter-stack > .color-wheel-wrap,
 html.deck-v2 .filter-stack > #runSearch { display: none !important; }
 .v2-fb { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .v2-search { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; max-width: 300px; min-width: 0; }
-html.deck-v2 .v2-search #searchInput { width: 100%; min-height: 38px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--v2-surface-2); color: var(--v2-ink); }
-html.deck-v2 .v2-search #searchInput:focus { outline: 2px solid var(--v2-accent); }
+html.deck-v2 .v2-exclude { flex: 1 1 150px; max-width: 220px; }
+html.deck-v2 .v2-search #searchInput, html.deck-v2 .v2-search #excludeInput { width: 100%; min-height: 38px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--v2-surface-2); color: var(--v2-ink); }
+html.deck-v2 .v2-search #searchInput:focus, html.deck-v2 .v2-search #excludeInput:focus { outline: 2px solid var(--v2-accent); }
 html.deck-v2 .v2-search .tip-button { flex: none; position: static; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; background: var(--v2-surface-2); border: 0; color: var(--v2-muted); }
 .v2-dots { display: flex; gap: 7px; }
 .v2-dot { width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--dot); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); transition: transform .1s; }
@@ -484,6 +485,10 @@ html.deck-v2 .deck-table .leader-slot-2 .mini-card-art { box-shadow: 0 0 0 2px v
 
 /* Lines inside the filter bar: each group sits in its own outline */
 html.deck-v2 .v2-search #searchInput { border: 1px solid var(--v2-green-soft); }
+/* Red-tinted, so it reads as "take these away" next to the green search box. */
+html.deck-v2 .v2-search #excludeInput { border: 1px solid rgba(217, 76, 76, .32); }
+html.deck-v2 .v2-search #excludeInput:not(:placeholder-shown) { border-color: rgba(217, 76, 76, .8); }
+html.deck-v2 .v2-search #excludeInput:focus { outline: 0; border-color: rgba(240, 110, 110, .9); box-shadow: 0 0 0 3px rgba(217, 76, 76, .18); }
 html.deck-v2 .v2-search #searchInput:focus { outline: 0; border-color: var(--v2-green-strong); box-shadow: 0 0 0 3px rgba(77, 255, 158, .15); }
 .v2-dots { padding: 5px 10px; border: 1px solid var(--v2-green-soft); border-radius: 10px; background: var(--v2-surface-2); }
 .v2-chips { border: 1px solid var(--v2-green-soft); }

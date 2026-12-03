@@ -3868,6 +3868,7 @@ main {
 }
 
 .filter-stack #searchInput,
+.filter-stack #excludeInput,
 .filter-stack .red-button,
 .filter-stack select {
   width: 100%;

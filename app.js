@@ -418,6 +418,7 @@ const el = {
   collectionHeading: document.querySelector("#collectionHeading"),
   collectionCountPill: document.querySelector("#collectionCountPill"),
   searchInput: document.querySelector("#searchInput"),
+  excludeInput: document.querySelector("#excludeInput"),
   filterQuick: document.querySelector("#filterQuick"),
   categoryFilter: document.querySelector("#categoryFilter"),
   colorFilter: document.querySelector("#colorFilter"),
@@ -7307,6 +7308,8 @@ function autoFillDeck() {
 
 function filteredCards() {
   const query = el.searchInput.value.trim();
+  // The second box works like the first, but hides what it finds.
+  const exclude = el.excludeInput?.value.trim() || "";
   const category = el.categoryFilter.value;
   const color = el.colorFilter.value;
   const leader = getCard(state.leaderId);
@@ -7358,6 +7361,7 @@ function filteredCards() {
     }
 
     return (!query || evaluateSearchQuery(query, card, state.searchMode))
+      && (!exclude || !evaluateSearchQuery(exclude, card, state.searchMode, false))
       && (!category || card.category === category)
       && (!color || card.colors.includes(color))
       && (!el.setFilter.value || card.setCode === el.setFilter.value)
@@ -7444,16 +7448,24 @@ function searchableText(card) {
   ].join(" ").toLowerCase();
 }
 
-function evaluateSearchQuery(query, card, mode = "AND") {
+// whenEmpty: the answer when there are no words to look for (blank, or only
+// operators). The exclude box passes false, so a half-typed search hides nothing.
+function evaluateSearchQuery(query, card, mode = "AND", whenEmpty = true) {
   const tokens = tokenizeSearch(query);
-  if (!tokens.length) return true;
   let index = 0;
+
+  // A missing word ("luffy ||", "()") is undefined and leaves the other side as it is.
+  const both = (a, b) => a === undefined ? b : b === undefined ? a : a && b;
+  const either = (a, b) => a === undefined ? b : b === undefined ? a : a || b;
 
   function parseExpression() {
     let value = parseTerm();
     while (tokens[index] === "||") {
       index += 1;
-      value = value || parseTerm();
+      // Parse before combining, so the index always moves past this side. Skipping
+      // it once the left side matched made "(luffy || zoro) && red" miss Luffy.
+      const next = parseTerm();
+      value = either(value, next);
     }
     return value;
   }
@@ -7462,32 +7474,37 @@ function evaluateSearchQuery(query, card, mode = "AND") {
     let value = parseFactor();
     while (index < tokens.length && tokens[index] !== ")" && tokens[index] !== "||") {
       if (tokens[index] === "&&") index += 1;
-      else if (mode === "OR") return value || parseTerm();
+      else if (mode === "OR") {
+        const rest = parseTerm();
+        return either(value, rest);
+      }
       // Evaluate the factor FIRST so the token index always advances. Writing
       // `value = value && parseFactor()` short-circuits once value is false -
       // parseFactor() never runs, index never moves, and the loop spins forever.
       // That was the "a space in the search freezes the page" crash (any query
       // whose first word doesn't match, e.g. "straw hat").
       const next = parseFactor();
-      value = value && next;
+      value = both(value, next);
     }
     return value;
   }
 
   function parseFactor() {
     const token = tokens[index];
+    // No word here: past the end, or an operator the callers deal with.
+    if (token === undefined || token === ")" || token === "||") return undefined;
     index += 1;
-    if (token === undefined) return true;   // ran past the end (e.g. trailing operator)
+    if (token === "&&") return undefined;
     if (token === "(") {
       const value = parseExpression();
       if (tokens[index] === ")") index += 1;
       return value;
     }
-    if (token === ")" || token === "&&" || token === "||") return true;
     return matchSearchToken(card, token);
   }
 
-  return parseExpression();
+  const result = parseExpression();
+  return result === undefined ? whenEmpty : result;
 }
 
 function tokenizeSearch(query) {
@@ -10257,6 +10274,14 @@ function bindEvents() {
     }
   });
 
+  el.excludeInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter") renderCardGrid();
+  });
+  // Emptying the box (its x button, say) brings the hidden cards straight back.
+  el.excludeInput?.addEventListener("input", () => {
+    if (!el.excludeInput.value) renderCardGrid();
+  });
+
   el.runSearch.addEventListener("click", () => {
     el.filterQuick.value = el.searchInput.value;
     renderCardGrid();
@@ -10576,6 +10601,7 @@ function bindEvents() {
   setupCustomImages();
   el.resetFilters.addEventListener("click", () => {
     el.searchInput.value = "";
+    if (el.excludeInput) el.excludeInput.value = "";
     el.filterQuick.value = "";
     el.categoryFilter.value = "";
     el.colorFilter.value = "";
@@ -10590,6 +10616,7 @@ function bindEvents() {
   });
   el.clearSearch?.addEventListener("click", () => {
     el.searchInput.value = "";
+    if (el.excludeInput) el.excludeInput.value = "";
     el.filterQuick.value = "";
     renderCardGrid();
   });
