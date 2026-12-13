@@ -248,14 +248,31 @@
 
     // Rebuilt every time it opens, so it always shows what is saved right now.
     function fillDecksMenu(menu) {
-        const decks = typeof savedDecks === "function" ? savedDecks() : [];
+        const decks = typeof sortedSavedDecks === "function" ? sortedSavedDecks()
+            : (typeof savedDecks === "function" ? savedDecks() : []).map((deck, index) => ({ deck, index }));
         menu.textContent = "";
         menu.append(make("h5", "", decks.length ? `Saved decks (${decks.length}) - click one to load it` : "Saved decks"));
         if (!decks.length) {
             menu.append(make("div", "v2-empty", "Nothing saved yet. Build a deck, give it a name and press Save."));
         } else {
+            // Sort order (shared with every other deck list, see sortSavedDecks in decks.js).
+            const sortRow = make("label", "v2-deck-sort", "Sort ");
+            const sortSelect = make("select");
+            [["leader-color", "Leader & color"], ["leader-date", "Leader & last saved"], ["date", "Last saved"]].forEach(([value, label]) => {
+                const option = make("option", "", label);
+                option.value = value;
+                sortSelect.append(option);
+            });
+            sortSelect.value = window.getDeckSortMode ? window.getDeckSortMode() : "leader-color";
+            sortSelect.addEventListener("change", () => {
+                if (window.setDeckSortMode) window.setDeckSortMode(sortSelect.value);
+                fillDecksMenu(menu);
+                if (typeof renderSavedDecks === "function") renderSavedDecks();
+            });
+            sortRow.append(sortSelect);
+
             const list = make("div", "v2-decklist");
-            decks.forEach((deck, index) => {
+            decks.forEach(({ deck, index }) => {
                 const item = make("button", "v2-item v2-deck");
                 item.type = "button";
                 const leader = getCard(deck.leaderId);
@@ -267,7 +284,9 @@
                 item.addEventListener("click", () => { closeMenus(); loadNamedDeck(index); });
                 list.append(item);
             });
-            menu.append(list);
+            // The sort row goes under the list: the menu opens upwards, and its top
+            // can sit behind the site header on a short screen.
+            menu.append(list, sortRow);
         }
         menu.append(make("div", "v2-sep"),
             menuItem("Manage or delete saved decks…", () => click("savedDecksTab")),

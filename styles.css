@@ -7789,3 +7789,11 @@ html.touch-device .collection-hide-btn { opacity: .9; }
   .cc-footer-actions { flex: 1 1 auto; justify-content: flex-end; }
   .cc-draft-banner { flex-direction: column; align-items: flex-start; }
 }
+
+/* Saved Decks panel: the sort menu sits between the title and Close. */
+.saved-decks-header select {
+  width: auto;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 4px 8px;
+}

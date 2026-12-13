@@ -464,6 +464,7 @@ const el = {
   savedDecksPanel: document.querySelector("#savedDecksPanel"),
   closeSavedDecks: document.querySelector("#closeSavedDecks"),
   savedDeckList: document.querySelector("#savedDeckList"),
+  savedDecksSort: document.querySelector("#savedDecksSort"),
   cardCreationTab: document.querySelector("#cardCreationTab"),
   cardCreationPanel: document.querySelector("#cardCreationPanel"),
   closeCardCreation: document.querySelector("#closeCardCreation"),
@@ -5600,6 +5601,20 @@ function savedDecks() {
   }
 }
 
+// The saved decks in the order the player chose (see sortSavedDecks in decks.js),
+// each with its index in storage - loading and deleting still go by that index.
+function sortedSavedDecks() {
+  const list = savedDecks().map((deck, index) => ({ deck, index }));
+  return typeof window.sortSavedDecks === "function"
+    ? window.sortSavedDecks(list, ({ deck }) => ({
+      leaderId: deck.leaderId,
+      leaderId2: deck.dualLeader ? deck.leaderId2 : "",
+      savedAt: deck.savedAt,
+      name: deck.name
+    }))
+    : list;
+}
+
 function currentDeckSnapshot() {
   return {
     name: state.deckName || el.deckName.value.trim() || "Current Deck",
@@ -5655,7 +5670,7 @@ function practiceDeckOptions() {
       label: "Current Deck",
       snapshot: currentDeckSnapshot()
     },
-    ...savedDecks().map((deck, index) => ({
+    ...sortedSavedDecks().map(({ deck, index }) => ({
       value: `saved:${index}`,
       label: deck.name || `Saved Deck ${index + 1}`,
       snapshot: deck
@@ -6771,7 +6786,7 @@ function openMultiplayerTab() {
         .sort((a, b) => a.name.localeCompare(b.name));
     }
   };
-  import("./js/pages/multiplayerTab.js?v=mpx-12")
+  import("./js/pages/multiplayerTab.js?v=mpx-13")
     .then(mod => {
       multiplayerTabModule = mod;
       if (state.activeView === "multiplayer") mod.show();
@@ -7780,9 +7795,10 @@ function openStartMenu(cardId, anchorEl) {
 }
 
 function renderSavedDecks() {
-  const decks = savedDecks();
+  const decks = sortedSavedDecks();
+  if (el.savedDecksSort && window.getDeckSortMode) el.savedDecksSort.value = window.getDeckSortMode();
   el.savedDeckList.innerHTML = decks.length
-    ? decks.map((deck, index) => {
+    ? decks.map(({ deck, index }) => {
       const leader = getCard(deck.leaderId);
       const count = deckSnapshotCount(deck.deck);
 
@@ -10666,6 +10682,12 @@ function bindEvents() {
   el.closeSavedDecks.addEventListener("click", () => {
     el.savedDecksPanel.hidden = true;
   });
+  el.savedDecksSort?.addEventListener("change", () => {
+    window.setDeckSortMode?.(el.savedDecksSort.value);
+    renderSavedDecks();
+    renderGame();
+  });
+
   el.savedDeckList.addEventListener("click", event => {
     const deleteIndex = event.target.closest("[data-delete-deck]")?.dataset.deleteDeck;
     if (deleteIndex !== undefined) {

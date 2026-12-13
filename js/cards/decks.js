@@ -35,6 +35,7 @@ function getSavedMultiplayerDecks() {
                 // to the "stats leader" the player picks before the match.
                 leaderKey2: (deck.dualLeader && deck.leaderId2) ? deck.leaderId2 : "",
                 deckText: deckMapToText(deck.deck),
+                savedAt: deck.savedAt || "",
                 // Token types this deck makes available in game (may be empty).
                 tokens: Array.isArray(deck.tokens) ? deck.tokens : [],
                 // Cards set to start already in play (see applyStartingCards).
@@ -79,6 +80,97 @@ function getDeckById(deckId) {
     return all.find(deck => deck.id === deckId) || all[0] || null;
 }
 
+// ── Sorting saved decks ─────────────────────────────────────────────────────
+// Saved decks are stored newest first, so decks with the same leader ended up
+// scattered through a long list. Every list of them uses this order instead:
+//   "leader-color": leaders grouped by their colours, then by name
+//   "leader-date":  the leader whose deck was saved most recently comes first
+//   "date":         newest first (the old order)
+// Inside one leader's group the newest deck is first. A Dual Leader deck groups
+// under its first leader (by colour: after that leader's single-leader decks).
+const DECK_SORT_KEY = "cc_deck_sort";
+const DECK_SORT_MODES = ["leader-color", "leader-date", "date"];
+const DECK_SORT_COLORS = ["red", "green", "blue", "purple", "black", "yellow"];
+
+function getDeckSortMode() {
+    try {
+        const mode = localStorage.getItem(DECK_SORT_KEY);
+        return DECK_SORT_MODES.includes(mode) ? mode : "leader-color";
+    } catch { return "leader-color"; }
+}
+
+function setDeckSortMode(mode) {
+    if (!DECK_SORT_MODES.includes(mode)) return;
+    try { localStorage.setItem(DECK_SORT_KEY, mode); } catch {}
+    window.ccSyncPush && window.ccSyncPush(DECK_SORT_KEY);
+}
+
+function deckSortLeader(id) {
+    if (!id) return null;
+    const fromBuilder = typeof window.getCard === "function" ? window.getCard(id) : null;
+    return fromBuilder || (window.leaders || {})[id] || (window.cardDatabase || {})[id] || null;
+}
+
+// A leader's colours as sorted rank numbers (mono-colour before the dual colours
+// that share its first colour), the same order as the Deck Builder's card grid.
+function deckSortColorRanks(card) {
+    const colors = Array.isArray(card && card.colors) ? card.colors
+        : String((card && card.color) || "").split(/[\s,/]+/);
+    const ranks = colors.map(color => String(color).trim().toLowerCase()).filter(Boolean)
+        .map(color => (DECK_SORT_COLORS.indexOf(color) + 1 || DECK_SORT_COLORS.length + 1) - 1)
+        .sort((x, y) => x - y);
+    return ranks.length ? ranks : [DECK_SORT_COLORS.length];
+}
+
+/** The decks in display order. pick(item) gives { leaderId, leaderId2, savedAt, name };
+ *  ties keep the order they came in. */
+function sortSavedDecks(items, pick, mode = getDeckSortMode()) {
+    const rows = (items || []).map((item, order) => {
+        const d = pick(item) || {};
+        const leader = deckSortLeader(d.leaderId);
+        const leader2 = d.leaderId2 ? deckSortLeader(d.leaderId2) : null;
+        return {
+            item,
+            order,
+            group: String(d.leaderId || ""),
+            hasLeader: Boolean(d.leaderId),
+            ranks: deckSortColorRanks(leader),
+            leaderName: String((leader && leader.name) || d.leaderId || "").toLowerCase(),
+            leaderId: String(d.leaderId || ""),
+            leader2: d.leaderId2 ? String((leader2 && leader2.name) || d.leaderId2).toLowerCase() : "",
+            time: Date.parse(d.savedAt) || 0
+        };
+    });
+    const groupNewest = new Map();
+    rows.forEach(row => groupNewest.set(row.group, Math.max(groupNewest.get(row.group) || 0, row.time)));
+
+    const byLeader = (a, b) => {
+        if (a.hasLeader !== b.hasLeader) return a.hasLeader ? -1 : 1;
+        for (let i = 0; i < Math.max(a.ranks.length, b.ranks.length); i++) {
+            const x = i < a.ranks.length ? a.ranks[i] : -1;
+            const y = i < b.ranks.length ? b.ranks[i] : -1;
+            if (x !== y) return x - y;
+        }
+        return a.leaderName.localeCompare(b.leaderName) || a.leaderId.localeCompare(b.leaderId)
+            || (a.leader2 ? 1 : 0) - (b.leader2 ? 1 : 0) || a.leader2.localeCompare(b.leader2);
+    };
+    const newest = (a, b) => (b.time - a.time) || (a.order - b.order);
+
+    rows.sort((a, b) => {
+        if (mode === "date") return newest(a, b);
+        if (mode === "leader-date") {
+            if (a.group === b.group) return newest(a, b);
+            if (a.hasLeader !== b.hasLeader) return a.hasLeader ? -1 : 1;   // no leader: last
+            return (groupNewest.get(b.group) - groupNewest.get(a.group)) || byLeader(a, b);
+        }
+        return byLeader(a, b) || newest(a, b);
+    });
+    return rows.map(row => row.item);
+}
+
+window.sortSavedDecks = sortSavedDecks;
+window.getDeckSortMode = getDeckSortMode;
+window.setDeckSortMode = setDeckSortMode;
 window.availableDecks = availableDecks;
 window.getAvailableDecks = getAvailableDecks;
 window.getDeckById = getDeckById;

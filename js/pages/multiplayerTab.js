@@ -308,7 +308,11 @@ function refreshArt() {
 // ── Decks (this device's saved decks) ────────────────────────────────────────
 function lobbyDecks() {
     const all = typeof window.getAvailableDecks === "function" ? window.getAvailableDecks() : [];
-    return all.filter((deck) => String(deck.id).startsWith("saved-"));
+    const saved = all.filter((deck) => String(deck.id).startsWith("saved-"));
+    // Same order as the Deck Builder's lists (decks.js sortSavedDecks).
+    return typeof window.sortSavedDecks === "function"
+        ? window.sortSavedDecks(saved, (deck) => ({ leaderId: deck.leaderKey, leaderId2: deck.leaderKey2, savedAt: deck.savedAt, name: deck.name }))
+        : saved;
 }
 
 function findDeck(id) {
