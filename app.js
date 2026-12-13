@@ -1753,7 +1753,10 @@ function setPracticeDonDeckId(key, id) {
 
 // ---- Hotkeys ----------------------------------------------------------
 // User-defined keyboard shortcuts for the game board. Each hotkey:
-//   { id, key, trigger:"click"|"hold", action:"arrow"|"notes"|"write"|"delete", noteText }
+//   { id, key, mods?: { ctrl, alt, shift }, trigger:"click"|"hold", action, noteText }
+// `mods` is written by every key recorded since v289: then `key` is the key with
+// letters lower-cased and Ctrl/Alt/Shift must match exactly (see self.js
+// hotkeyMatches). Older hotkeys have no `mods` and keep their key as typed.
 // In a match, the player clicks a card then presses the key to run the action
 // on that card. Stored per-device in localStorage; self.js reads the same key.
 const HOTKEYS_KEY = "cc_hotkeys_v1";
@@ -1786,11 +1789,27 @@ function saveHotkeys(list) {
   syncPush(HOTKEYS_KEY);
 }
 
-function hotkeyKeyLabel(key) {
-  if (!key) return "Not set";
-  if (key === " ") return "Space";
+const HOTKEY_KEY_NAMES = { " ": "Space", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+const HOTKEY_MODIFIER_KEYS = ["Control", "Alt", "Shift", "Meta", "AltGraph", "CapsLock", "OS"];
+
+function hotkeyKeyName(key) {
+  if (HOTKEY_KEY_NAMES[key]) return HOTKEY_KEY_NAMES[key];
   if (key.length === 1) return key.toUpperCase();
   return key;
+}
+
+// "Ctrl + Shift + S", "Alt + ↑", or just "P".
+function hotkeyComboLabel(mods, key) {
+  const parts = [];
+  if (mods && mods.ctrl) parts.push("Ctrl");
+  if (mods && mods.alt) parts.push("Alt");
+  if (mods && mods.shift) parts.push("Shift");
+  parts.push(key ? hotkeyKeyName(key) : "…");
+  return parts.join(" + ");
+}
+
+function hotkeyKeyLabel(hk) {
+  return hk && hk.key ? hotkeyComboLabel(hk.mods, hk.key) : "Not set";
 }
 
 function actionLabel(action) {
@@ -1810,7 +1829,7 @@ function renderHotkeys() {
   }
   list.innerHTML = hotkeys.map(hk => {
     const capturing = hotkeyCapturingId === hk.id;
-    const keyBtnLabel = capturing ? "Press any key…" : hotkeyKeyLabel(hk.key);
+    const keyBtnLabel = capturing ? "Press a key or combo…" : hotkeyKeyLabel(hk);
     const optionsHtml = HOTKEY_ACTIONS.map(a =>
       `<option value="${a.value}"${a.value === hk.action ? " selected" : ""}>${a.label}</option>`
     ).join("");
@@ -1904,15 +1923,27 @@ function setupHotkeysView() {
     }
   });
 
-  // Capture the next keypress when a key button is armed.
+  // Capture the next keypress when a key button is armed. Ctrl / Alt / Shift on
+  // their own only show in the button ("Ctrl + …"): the combo is saved when the
+  // real key comes, together with whichever of them are held at that moment.
   document.addEventListener("keydown", event => {
     if (!hotkeyCapturingId) return;
     if (state.activeView !== "hotkeys") return;
     event.preventDefault();
     if (event.key === "Escape") { hotkeyCapturingId = ""; renderHotkeys(); return; }
+    const mods = { ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
+    if (HOTKEY_MODIFIER_KEYS.includes(event.key)) {
+      const btn = document.querySelector(`[data-hotkey-capture="${hotkeyCapturingId}"]`);
+      if (btn) btn.textContent = hotkeyComboLabel(mods, "");
+      return;
+    }
     const list = getHotkeys();
     const hk = list.find(h => h.id === hotkeyCapturingId);
-    if (hk) { hk.key = event.key; saveHotkeys(list); }
+    if (hk) {
+      hk.key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      hk.mods = mods;
+      saveHotkeys(list);
+    }
     hotkeyCapturingId = "";
     renderHotkeys();
   }, true);

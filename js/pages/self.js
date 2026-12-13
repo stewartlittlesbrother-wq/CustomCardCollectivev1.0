@@ -12569,6 +12569,21 @@ function updateOnlinePhaseButton() {
         return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
     }
 
+    // Letters lower-cased, so Shift + S is "s" with Shift held (as the Hotkeys tab saves it).
+    const pressedKey = (e) => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key);
+
+    // A hotkey recorded with `mods` (Hotkeys tab, v289+) needs exactly those of
+    // Ctrl / Alt / Shift held. An older one (just a key) fires on its key as
+    // before, but not while Ctrl, Alt or Cmd is held - those are combos now.
+    function hotkeyMatches(hk, e) {
+        if (e.metaKey) return false;
+        if (hk.mods) {
+            return hk.key === pressedKey(e) && Boolean(hk.mods.ctrl) === e.ctrlKey
+                && Boolean(hk.mods.alt) === e.altKey && Boolean(hk.mods.shift) === e.shiftKey;
+        }
+        return hk.key === e.key && !e.ctrlKey && !e.altKey;
+    }
+
     document.addEventListener("keydown", (e) => {
         if (e.repeat) return;
         if (typingInField(e)) return;
@@ -12576,7 +12591,7 @@ function updateOnlinePhaseButton() {
         if (!hotkeys.length) return;
         let handled = false;
         hotkeys.forEach(hk => {
-            if (hk.key !== e.key) return;
+            if (!hotkeyMatches(hk, e)) return;
             if (hk.trigger === "hold") {
                 holdStarts[hk.id] = Date.now();
                 handled = true;
@@ -12592,7 +12607,9 @@ function updateOnlinePhaseButton() {
         if (typingInField(e)) return;
         const hotkeys = loadHotkeys();
         hotkeys.forEach(hk => {
-            if (hk.trigger !== "hold" || hk.key !== e.key) return;
+            // Ctrl / Alt / Shift may be let go first, so the key alone ends a hold;
+            // only a hold that started with the full combo (holdStarts) can fire.
+            if (hk.trigger !== "hold" || hk.key !== (hk.mods ? pressedKey(e) : e.key)) return;
             const start = holdStarts[hk.id];
             delete holdStarts[hk.id];
             if (start && Date.now() - start >= HOLD_MS) runAction(hk);
