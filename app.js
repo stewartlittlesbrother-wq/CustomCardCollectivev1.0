@@ -5224,6 +5224,15 @@ function openCollectionEditor(slug = null) {
         <button type="button" class="red-button" id="colEditSave">${existing ? "Save changes" : "Create collection"}</button>
       </div>
       ${canDeleteCollection(existing) ? `
+      <div class="col-edit-prefix" style="text-align:left;display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line,#333);">
+        <label>Delete cards by card number <small style="opacity:.6">(every card in this collection whose number starts with this, e.g. NTDO)</small>
+          <input type="text" data-prefix-input placeholder="e.g. NTDO" autocomplete="off" maxlength="30" style="margin-top:4px">
+        </label>
+        <p data-prefix-found style="margin:0;opacity:.85;line-height:1.45;" aria-live="polite">Type the start of the card numbers to find them.</p>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="red-button" data-prefix-delete disabled>Delete these cards</button>
+        </div>
+      </div>
       <div class="col-edit-delete" style="text-align:left;display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line,#333);">
         <button type="button" class="ghost danger" data-col-delete style="align-self:flex-start">Delete this collection…</button>
         <div data-col-delete-confirm style="display:none;flex-direction:column;gap:8px;">
@@ -5356,7 +5365,10 @@ function openCollectionEditor(slug = null) {
     if (!existing) openCollection(targetSlug);
   });
 
-  if (canDeleteCollection(existing)) wireCollectionDelete(overlay, existing, close);
+  if (canDeleteCollection(existing)) {
+    wirePrefixDelete(overlay, existing);
+    wireCollectionDelete(overlay, existing, close);
+  }
 
   overlay.querySelector("#colEditName").focus();
 }
@@ -5372,6 +5384,83 @@ function canDeleteCollection(existing) {
 // The cards in a collection that this page knows about (the library adds any others).
 function collectionCardsOf(slug) {
   return state.cards.filter(card => card && !card.omniLeader && normalizeCollectionSlug(card.collection) === slug);
+}
+
+// The cards in a collection whose card number starts with `prefix` (case doesn't
+// matter): "NTDO" finds NTDO-001, NTDO-002, ... whatever comes after.
+function collectionCardsWithPrefix(slug, prefix) {
+  const want = String(prefix || "").trim().toLowerCase();
+  if (!want) return [];
+  return collectionCardsOf(slug)
+    .filter(card => String(card.cardNumber || card.id || "").toLowerCase().startsWith(want))
+    .sort((a, b) => String(a.cardNumber).localeCompare(String(b.cardNumber), undefined, { numeric: true }));
+}
+
+// Edit collection: delete every card whose number starts with what's typed - for
+// clearing out a whole set that was uploaded into the wrong collection. One card at
+// a time through the library's normal delete, a few at once.
+function wirePrefixDelete(overlay, existing) {
+  const input = overlay.querySelector("[data-prefix-input]");
+  const found = overlay.querySelector("[data-prefix-found]");
+  const go = overlay.querySelector("[data-prefix-delete]");
+  if (!input || !found || !go) return;
+  let matches = [];
+
+  const refresh = () => {
+    matches = collectionCardsWithPrefix(existing.slug, input.value);
+    const typed = input.value.trim();
+    if (!typed) {
+      found.textContent = "Type the start of the card numbers to find them.";
+    } else if (!matches.length) {
+      found.textContent = `No cards in this collection start with "${typed}".`;
+    } else {
+      const shown = matches.slice(0, 8).map(card => `${card.cardNumber} ${card.name}`).join(", ");
+      found.textContent = `Finds ${matches.length} card${matches.length === 1 ? "" : "s"}: ${shown}${matches.length > 8 ? `, and ${matches.length - 8} more` : ""}.`;
+    }
+    go.disabled = !matches.length;
+    go.textContent = matches.length ? `Delete these ${matches.length} card${matches.length === 1 ? "" : "s"}` : "Delete these cards";
+  };
+  input.addEventListener("input", refresh);
+
+  go.addEventListener("click", async () => {
+    const cards = matches.slice();
+    if (!cards.length) return;
+    if (!window.ccAccount || !window.ccAccount.requireAccount("Sign in to delete cards.")) return;
+    const first = cards[0].cardNumber, last = cards[cards.length - 1].cardNumber;
+    if (!window.confirm(`Delete ${cards.length} card${cards.length === 1 ? "" : "s"} (${first}${cards.length > 1 ? ` … ${last}` : ""}) from "${existing.name || existing.slug}" for everyone? This can't be undone.`)) return;
+    const library = await getCardLibrary();
+    if (!library?.deleteSharedCard) { found.textContent = "Couldn't reach the card library - check your connection and try again."; return; }
+
+    const controls = overlay.querySelectorAll("button, input, select");
+    controls.forEach(control => { control.disabled = true; });
+    let done = 0, failed = 0, notAllowed = 0;
+    const gone = new Set();
+    const queue = cards.slice();
+    const worker = async () => {
+      while (queue.length) {
+        const card = queue.shift();
+        if (!canManageCollectionCard(card)) { notAllowed++; continue; }
+        try { await library.deleteSharedCard(card); gone.add(card.id); done++; }
+        catch (error) { console.warn(`Couldn't delete ${card.cardNumber}:`, error); failed++; }
+        found.textContent = `Deleting… ${done + failed + notAllowed} of ${cards.length}`;
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+
+    // Drop them from the deck being built, too.
+    Object.keys(state.deck || {}).forEach(id => { if (gone.has(id)) delete state.deck[id]; });
+    if (gone.has(state.leaderId)) state.leaderId = "";
+    if (gone.has(state.leaderId2)) state.leaderId2 = "";
+    saveDeck();
+    await loadCardPool();
+
+    controls.forEach(control => { control.disabled = false; });
+    refresh();
+    const left = failed + notAllowed;
+    found.textContent = `Deleted ${done} card${done === 1 ? "" : "s"}.`
+      + (left ? ` ${left} couldn't be deleted${notAllowed ? " (you don't have permission for them)" : ""} - try again, or ask the admin.` : "");
+    toast(`Deleted ${done} card${done === 1 ? "" : "s"}`);
+  });
 }
 
 function wireCollectionDelete(overlay, existing, close) {
