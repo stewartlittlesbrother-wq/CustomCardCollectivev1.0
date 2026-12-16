@@ -1551,6 +1551,13 @@ function isPermissionDenied(error) {
 }
 
 async function publishSingleCard(card) {
+  if (!canAddToCollection(card.collection)) {
+    const name = getCollectionRecord(card.collection)?.name;
+    toast(name
+      ? `You can't add cards to "${name}" - only its owner and editors can. Pick one of your own collections.`
+      : "Choose a collection for this card first.");
+    return false;
+  }
   const library = await getCardLibrary();
 
   if (library) {
@@ -4379,6 +4386,10 @@ async function saveCreatedCardInner(mode) {
     return missing("Name is required", el.creationName);
   }
 
+  if (el.creationCollection && !el.creationCollection.value) {
+    return missing("Choose a collection for this card - one you own, edit, or that nobody owns", el.creationCollection);
+  }
+
   // Set / card number is required.
   if (!el.creationCardNumber.value.trim()) {
     return missing("Set / card number is required (e.g. JJBA-001)", el.creationCardNumber);
@@ -4539,8 +4550,9 @@ function clearCreationForm(resetNumber = true) {
 // open in the browser (if any), so cards you add while inside a collection go
 // straight into it.
 function preselectCreationCollection() {
+  populateCollectionSelects();
   if (!el.creationCollection || !state.activeCollection) return;
-  el.creationCollection.value = state.activeCollection;
+  if (canAddToCollection(state.activeCollection)) el.creationCollection.value = state.activeCollection;
 }
 
 function previewCreationImageUrl(options = {}) {
@@ -7202,6 +7214,30 @@ function canManageCollectionCard(card) {
   const owner = card?.ownerUid || "";
   if (!owner) return true; // legacy/ownerless card in an unrestricted collection
   return owner === ownAccountUid();
+}
+
+// Whether the signed-in account may ADD cards to a collection (the database
+// enforces the same rule). Once a collection has an owner or editors, only the
+// admin, its owner, co-owners and editors can; collections nobody owns stay open.
+function canAddToCollection(slug) {
+  const key = String(slug || "").trim();
+  if (!key) return false;
+  if (isAdminAccount()) return true;
+  const rec = getCollectionRecord(key);
+  const restricted = rec && (rec.ownerUid
+    || (Array.isArray(rec.editors) && rec.editors.length)
+    || (Array.isArray(rec.coOwners) && rec.coOwners.length));
+  return restricted ? isCollectionEditor(key) : true;
+}
+
+// <option>s for a "which collection" picker: only the ones this account can add
+// cards to, led by "Choose a collection…" when `current` isn't one of them.
+function addableCollectionOptions(current) {
+  const options = CARD_COLLECTIONS
+    .filter(entry => canAddToCollection(entry.slug))
+    .map(entry => `<option value="${escapeAttr(entry.slug)}">${escapeHtml(entry.name)}</option>`)
+    .join("");
+  return (current && canAddToCollection(current) ? "" : `<option value="">Choose a collection…</option>`) + options;
 }
 
 function deckMainCount() {
@@ -11084,16 +11120,23 @@ function bindEvents() {
 // Fill every collection <select> (card creation, JSON import) with the fixed
 // set of collections. Called once at startup.
 function populateCollectionSelects() {
-  const options = CARD_COLLECTIONS
-    .map(entry => `<option value="${entry.slug}">${escapeHtml(entry.name)}</option>`)
-    .join("");
   [
     el.creationCollection,
     document.querySelector("#untapBatchCollection")
   ].forEach(select => {
-    if (select) select.innerHTML = options;
+    if (!select) return;
+    const keep = select.value;
+    select.innerHTML = addableCollectionOptions(keep);
+    select.value = keep && canAddToCollection(keep) ? keep : "";
   });
 }
+
+// Signing in/out changes which collections you can add to. The username (which
+// editor lists use) arrives a moment after the account itself.
+document.addEventListener("cc-account-change", () => {
+  populateCollectionSelects();
+  setTimeout(populateCollectionSelects, 2500);
+});
 
 // =====================================================================
 // Untap custom-card JSON importer
@@ -11318,7 +11361,8 @@ function openUntapImport() {
   if (untapEl.untapPickError) untapEl.untapPickError.hidden = true;
   // Default the batch collection to whatever the browser is currently showing.
   if (untapEl.untapBatchCollection) {
-    untapEl.untapBatchCollection.value = state.activeCollection || COLLECTION_DEFAULT;
+    populateCollectionSelects();
+    untapEl.untapBatchCollection.value = canAddToCollection(state.activeCollection) ? state.activeCollection : "";
   }
   untapEl.untapImportDialog.showModal();
 }
@@ -11345,11 +11389,11 @@ async function handleUntapFile(file) {
     return;
   }
 
-  const batchCollection = untapEl.untapBatchCollection?.value || state.activeCollection || COLLECTION_DEFAULT;
+  const batchCollection = untapEl.untapBatchCollection ? untapEl.untapBatchCollection.value : (state.activeCollection || "");
   untapReview.meta = parsed.meta;
   untapReview.entries = parsed.cards.map(raw => {
     const card = mapUntapCardToSim(raw, parsed.meta);
-    card.collection = normalizeCollectionSlug(batchCollection);
+    card.collection = canAddToCollection(batchCollection) ? normalizeCollectionSlug(batchCollection) : "";
     const dup = findExistingCardForImport(card);
     return { card, include: true, dup, action: dup ? "skip" : "add", editing: false };
   });
@@ -11383,8 +11427,10 @@ function renderUntapReview() {
   if (!list) return;
   list.innerHTML = "";
 
-  const collectionOptions = CARD_COLLECTIONS
-    .map(entry => `<option value="${entry.slug}">${escapeHtml(entry.name)}</option>`)
+  const collectionOptions = addableCollectionOptions("");
+  const collectionOptionsChosen = CARD_COLLECTIONS
+    .filter(entry => canAddToCollection(entry.slug))
+    .map(entry => `<option value="${escapeAttr(entry.slug)}">${escapeHtml(entry.name)}</option>`)
     .join("");
 
   // Heads-up BEFORE importing: pictures on expiring links get copied permanently
@@ -11434,12 +11480,13 @@ function renderUntapReview() {
         <span class="untap-set">${escapeHtml(setLabel)} · ${escapeHtml(card.cardNumber)}</span>
         <div class="untap-chips">${chips}</div>
         ${invalid ? `<span class="untap-invalid-note">Missing name or image — can't import</span>` : ""}
+        ${!invalid && entry.include && !canAddToCollection(card.collection) ? `<span class="untap-invalid-note">Choose a collection for this card (one you own, edit, or that nobody owns)</span>` : ""}
         ${expiring ? `<span class="untap-expiring-note">⏳ Temporary picture link — copied permanently on import</span>` : ""}
         ${dupBadge}
       </div>
       <div class="untap-row-actions">
         <label class="untap-col-select">Collection
-          <select class="untap-col">${collectionOptions}</select>
+          <select class="untap-col">${canAddToCollection(card.collection) ? collectionOptionsChosen : collectionOptions}</select>
         </label>
         <button type="button" class="ghost untap-edit-btn">${entry.editing ? "Done" : "Edit"}</button>
         <button type="button" class="ghost untap-del-btn" title="Remove from this import">✕</button>
@@ -11447,7 +11494,7 @@ function renderUntapReview() {
       <div class="untap-edit-panel" ${entry.editing ? "" : "hidden"}></div>
     `;
 
-    row.querySelector(".untap-col").value = card.collection;
+    row.querySelector(".untap-col").value = canAddToCollection(card.collection) ? card.collection : "";
     if (entry.editing) row.querySelector(".untap-edit-panel").innerHTML = untapEditFields(card);
 
     list.appendChild(row);
@@ -11483,7 +11530,8 @@ function untapEditFields(card) {
 
 function updateUntapSelCount() {
   const selected = untapReview.entries.filter(e => e.include && !untapEntryInvalid(e)).length;
-  if (untapEl.untapSelCount) untapEl.untapSelCount.textContent = `${selected} selected`;
+  const homeless = untapReview.entries.filter(e => e.include && !untapEntryInvalid(e) && !canAddToCollection(e.card.collection)).length;
+  if (untapEl.untapSelCount) untapEl.untapSelCount.textContent = `${selected} selected${homeless ? ` · ${homeless} need a collection` : ""}`;
 }
 
 // One delegated handler for the whole review list (checkboxes, edits, buttons).
@@ -11501,7 +11549,7 @@ function handleUntapReviewEvent(event) {
   } else if (event.target.matches('input[type="radio"]')) {
     entry.action = event.target.value;
   } else if (event.target.matches(".untap-col")) {
-    entry.card.collection = normalizeCollectionSlug(event.target.value);
+    entry.card.collection = event.target.value ? normalizeCollectionSlug(event.target.value) : "";
     // The clash check is per-collection, so re-evaluate this row and refresh the
     // badge/skip-replace controls.
     refreshUntapDupFlags();
@@ -11558,6 +11606,13 @@ async function runUntapImport() {
     if (entry.dup && entry.action === "skip") { summary.skipped++; return; }
     toImport.push(entry);
   });
+
+  const homeless = toImport.filter(entry => !canAddToCollection(entry.card.collection));
+  if (homeless.length) {
+    toast(`Choose a collection for ${homeless.length} card${homeless.length === 1 ? "" : "s"} first ("Add all to" at the top). You can only add cards to collections you own or edit, or ones nobody owns.`);
+    untapEl.untapBatchCollection?.focus();
+    return;
+  }
 
   if (untapEl.untapDoImport) {
     untapEl.untapDoImport.disabled = true;
@@ -11697,7 +11752,7 @@ function initUntapImporter() {
   untapEl.untapSelectAll?.addEventListener("click", () => setAllUntapIncluded(true));
   untapEl.untapSelectNone?.addEventListener("click", () => setAllUntapIncluded(false));
   untapEl.untapBatchCollection?.addEventListener("change", () => {
-    const slug = normalizeCollectionSlug(untapEl.untapBatchCollection.value);
+    const slug = untapEl.untapBatchCollection.value ? normalizeCollectionSlug(untapEl.untapBatchCollection.value) : "";
     untapReview.entries.forEach(entry => { entry.card.collection = slug; });
     // Clash detection is per-collection - re-evaluate the whole batch.
     refreshUntapDupFlags();
