@@ -7797,3 +7797,20 @@ html.touch-device .collection-hide-btn { opacity: .9; }
   margin-left: auto;
   padding: 4px 8px;
 }
+
+/* Deck folders (Saved Decks panel): a heading row across the grid per folder. */
+.saved-folder-head {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-folder-head strong { font-size: 1rem; }
+.saved-folder-head span { color: var(--muted); font-size: .82rem; margin-right: auto; }
+.saved-folder-head button { width: auto; min-height: 30px; padding: 4px 10px; }
+.saved-folder-empty { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+.saved-deck-folder { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .8rem; }
+.saved-deck-folder select { flex: 1 1 auto; width: auto; min-height: 32px; padding: 4px 8px; }

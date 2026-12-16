@@ -465,6 +465,7 @@ const el = {
   closeSavedDecks: document.querySelector("#closeSavedDecks"),
   savedDeckList: document.querySelector("#savedDeckList"),
   savedDecksSort: document.querySelector("#savedDecksSort"),
+  newDeckFolder: document.querySelector("#newDeckFolder"),
   cardCreationTab: document.querySelector("#cardCreationTab"),
   cardCreationPanel: document.querySelector("#cardCreationPanel"),
   closeCardCreation: document.querySelector("#closeCardCreation"),
@@ -5646,6 +5647,85 @@ function sortedSavedDecks() {
     : list;
 }
 
+// The saved decks grouped by folder (see groupDecksByFolder in decks.js), each
+// group in the chosen order. One { folder: null } group when there are no folders.
+function savedDeckGroups(options = {}) {
+  const list = sortedSavedDecks();
+  return typeof window.groupDecksByFolder === "function"
+    ? window.groupDecksByFolder(list, ({ deck }) => deck.name, options)
+    : [{ folder: null, items: list }];
+}
+
+function deckFolderData() {
+  return typeof window.getDeckFolders === "function" ? window.getDeckFolders() : { folders: [], assign: {} };
+}
+
+function askFolderName(current = "") {
+  const name = String(window.prompt("Folder name:", current) || "").trim().slice(0, 40);
+  return name || null;
+}
+
+// Make a folder; returns its id (or "" if cancelled).
+function createDeckFolder() {
+  const name = askFolderName();
+  if (!name) return "";
+  const data = deckFolderData();
+  const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  data.folders.push({ id, name });
+  window.saveDeckFolders?.(data);
+  return id;
+}
+
+function renameDeckFolder(id) {
+  const data = deckFolderData();
+  const folder = data.folders.find(entry => entry.id === id);
+  if (!folder) return;
+  const name = askFolderName(folder.name);
+  if (!name || name === folder.name) return;
+  folder.name = name;
+  window.saveDeckFolders?.(data);
+}
+
+// Deleting a folder never deletes decks: they just go back to "No folder".
+function deleteDeckFolder(id) {
+  const data = deckFolderData();
+  const folder = data.folders.find(entry => entry.id === id);
+  if (!folder) return;
+  if (!window.confirm(`Delete the folder "${folder.name}"? Its decks stay - they just won't be in a folder.`)) return;
+  data.folders = data.folders.filter(entry => entry.id !== id);
+  Object.keys(data.assign).forEach(name => { if (data.assign[name] === id) delete data.assign[name]; });
+  window.saveDeckFolders?.(data);
+}
+
+function moveDeckToFolder(deckName, folderId) {
+  if (!deckName) return;
+  const data = deckFolderData();
+  if (folderId) data.assign[deckName] = folderId;
+  else delete data.assign[deckName];
+  window.saveDeckFolders?.(data);
+}
+
+// The practice picker's <option>s, inside an <optgroup> per folder when there are folders.
+function practiceOptionsHtml(options, selected) {
+  const optionHtml = option => `
+            <option value="${escapeAttr(option.value)}" ${option.value === selected ? "selected" : ""} ${isPlayableDeckSnapshot(option.snapshot) ? "" : "disabled"}>
+              ${escapeHtml(option.label)}${isPlayableDeckSnapshot(option.snapshot) ? "" : " - needs cards"}
+            </option>`;
+  let html = "";
+  let open = null;
+  options.forEach(option => {
+    const group = option.group || "";
+    if (group !== open) {
+      if (open) html += "</optgroup>";
+      if (group) html += `<optgroup label="${escapeAttr(group)}">`;
+      open = group || null;
+    }
+    html += optionHtml(option);
+  });
+  if (open) html += "</optgroup>";
+  return html;
+}
+
 function currentDeckSnapshot() {
   return {
     name: state.deckName || el.deckName.value.trim() || "Current Deck",
@@ -5701,11 +5781,16 @@ function practiceDeckOptions() {
       label: "Current Deck",
       snapshot: currentDeckSnapshot()
     },
-    ...sortedSavedDecks().map(({ deck, index }) => ({
-      value: `saved:${index}`,
-      label: deck.name || `Saved Deck ${index + 1}`,
-      snapshot: deck
-    })),
+    ...(() => {
+      const groups = savedDeckGroups();
+      const foldered = groups.some(group => group.folder);
+      return groups.flatMap(group => group.items.map(({ deck, index }) => ({
+        value: `saved:${index}`,
+        label: deck.name || `Saved Deck ${index + 1}`,
+        snapshot: deck,
+        group: foldered ? (group.folder ? `📁 ${group.folder.name}` : "No folder") : ""
+      })));
+    })(),
     ...templateDeckOptions()
   ];
 
@@ -6670,6 +6755,7 @@ function deleteNamedDeck(index) {
   decks.splice(index, 1);
   localStorage.setItem(SAVED_DECKS_KEY, JSON.stringify(decks));
   rememberDeletedDeck(SAVED_DECKS_KEY, deck.name);
+  if (deckFolderData().assign[deck.name]) moveDeckToFolder(deck.name, "");   // tidy its folder entry
   syncPush(SAVED_DECKS_KEY);
   renderSavedDecks();
   toast(`${name} deleted`);
@@ -6817,7 +6903,7 @@ function openMultiplayerTab() {
         .sort((a, b) => a.name.localeCompare(b.name));
     }
   };
-  import("./js/pages/multiplayerTab.js?v=mpx-15")
+  import("./js/pages/multiplayerTab.js?v=mpx-16")
     .then(mod => {
       multiplayerTabModule = mod;
       if (state.activeView === "multiplayer") mod.show();
@@ -7827,10 +7913,31 @@ function openStartMenu(cardId, anchorEl) {
 }
 
 function renderSavedDecks() {
-  const decks = sortedSavedDecks();
+  const groups = savedDeckGroups({ keepEmpty: true });
+  const { folders, assign } = deckFolderData();
+  const folderList = [...folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   if (el.savedDecksSort && window.getDeckSortMode) el.savedDecksSort.value = window.getDeckSortMode();
-  el.savedDeckList.innerHTML = decks.length
-    ? decks.map(({ deck, index }) => {
+
+  const folderSelect = (deck, index) => `
+          <label class="saved-deck-folder">Folder
+            <select data-deck-folder="${index}" autocomplete="off">
+              <option value="">No folder</option>
+              ${folderList.map(folder => `<option value="${escapeAttr(folder.id)}"${assign[deck.name] === folder.id ? " selected" : ""}>${escapeHtml(folder.name)}</option>`).join("")}
+              <option value="__new">+ New folder…</option>
+            </select>
+          </label>`;
+  const folderHead = group => group.folder
+    ? `<div class="saved-folder-head">
+        <strong>📁 ${escapeHtml(group.folder.name)}</strong>
+        <span>${group.items.length} deck${group.items.length === 1 ? "" : "s"}</span>
+        <button type="button" class="ghost" data-folder-rename="${escapeAttr(group.folder.id)}">Rename</button>
+        <button type="button" class="ghost danger" data-folder-delete="${escapeAttr(group.folder.id)}">Delete folder</button>
+      </div>${group.items.length ? "" : `<div class="saved-folder-empty">No decks here yet - pick this folder from a deck's Folder menu.</div>`}`
+    : (folderList.length ? `<div class="saved-folder-head"><strong>No folder</strong><span>${group.items.length} deck${group.items.length === 1 ? "" : "s"}</span></div>` : "");
+  const decks = groups.flatMap(group => group.items);
+  el.savedDeckList.innerHTML = (total || folderList.length)
+    ? groups.map(group => folderHead(group) + group.items.map(({ deck, index }) => {
       const leader = getCard(deck.leaderId);
       const count = deckSnapshotCount(deck.deck);
 
@@ -7847,11 +7954,13 @@ function renderSavedDecks() {
         <div class="saved-deck-actions">
           <button type="button" data-load-deck="${index}">Load</button>
           <button class="ghost danger" type="button" data-delete-deck="${index}">Delete</button>
+          ${folderSelect(deck, index)}
         </div>
       </article>
     `;
-    }).join("")
+    }).join("")).join("")
     : `<div class="empty">No saved decks yet. Name a deck and hit Save.</div>`;
+  void decks;
   // The leader thumbnails are light-pool cards whose art lives in the cache, so
   // kick off their lazy load — without this the thumbnails stayed black.
   observeLazyImages(el.savedDeckList);
@@ -9848,11 +9957,7 @@ function renderPracticeDeckPicker(key, label) {
       <label>
         <span>${escapeHtml(label)}</span>
         <select data-practice-deck="${escapeAttr(key)}">
-          ${options.map(option => `
-            <option value="${escapeAttr(option.value)}" ${option.value === selected ? "selected" : ""} ${isPlayableDeckSnapshot(option.snapshot) ? "" : "disabled"}>
-              ${escapeHtml(option.label)}${isPlayableDeckSnapshot(option.snapshot) ? "" : " - needs cards"}
-            </option>
-          `).join("")}
+          ${practiceOptionsHtml(options, selected)}
         </select>
       </label>
       <label class="practice-don-label">
@@ -10720,7 +10825,25 @@ function bindEvents() {
     renderGame();
   });
 
+  el.newDeckFolder?.addEventListener("click", () => {
+    if (createDeckFolder()) renderSavedDecks();
+  });
+  el.savedDeckList.addEventListener("change", event => {
+    const select = event.target.closest("[data-deck-folder]");
+    if (!select) return;
+    const deck = savedDecks()[Number(select.dataset.deckFolder)];
+    if (!deck) return;
+    const folderId = select.value === "__new" ? createDeckFolder() : select.value;
+    if (select.value === "__new" && !folderId) { renderSavedDecks(); return; }   // cancelled
+    moveDeckToFolder(deck.name, folderId);
+    renderSavedDecks();
+  });
+
   el.savedDeckList.addEventListener("click", event => {
+    const renameId = event.target.closest("[data-folder-rename]")?.dataset.folderRename;
+    if (renameId) { renameDeckFolder(renameId); renderSavedDecks(); return; }
+    const deleteFolderId = event.target.closest("[data-folder-delete]")?.dataset.folderDelete;
+    if (deleteFolderId) { deleteDeckFolder(deleteFolderId); renderSavedDecks(); return; }
     const deleteIndex = event.target.closest("[data-delete-deck]")?.dataset.deleteDeck;
     if (deleteIndex !== undefined) {
       deleteNamedDeck(Number(deleteIndex));

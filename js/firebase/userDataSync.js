@@ -64,7 +64,8 @@ const SYNC_SPECS = [
     { key: "cc_builder_cards_big",                       mode: "lww" },
     { key: "cc_spectator_name",                          mode: "lww" },
     { key: "cc_favorite_collections",                    mode: "lww" },   // starred sets
-    { key: "cc_deck_sort",                               mode: "lww" }    // saved-deck list order
+    { key: "cc_deck_sort",                               mode: "lww" },   // saved-deck list order
+    { key: "cc_deck_folders_v1",                         mode: "lww" }    // deck folders
 ];
 const SYNC_KEYS = new Set(SYNC_SPECS.map(s => s.key));
 const META_KEY = "cc_sync_meta_v1";   // { key: lastPushedAtMs }

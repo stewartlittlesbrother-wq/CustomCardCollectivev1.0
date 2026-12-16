@@ -28,9 +28,9 @@
   <!-- Deck Builder new layout: on for everyone unless someone switched back to the classic one
        (decided before first paint so there is no flash). ?deckv2=0 / ?deckv2=1 switch it. -->
   <script>(function(){var on=true;try{var p=new URLSearchParams(location.search).get("deckv2");if(p==="1"||p==="0"){localStorage.setItem("cc_deck_v2",p);var u=new URL(location.href);u.searchParams.delete("deckv2");history.replaceState(null,"",u.pathname+u.search+u.hash);}if(localStorage.getItem("cc_deck_v2")==="0")on=false;}catch(e){}if(on)document.documentElement.classList.add("deck-v2");})();</script>
-  <link rel="stylesheet" href="styles.css?v=fav-3">
-  <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-7">
-  <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-4">
+  <link rel="stylesheet" href="styles.css?v=fav-4">
+  <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-8">
+  <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-5">
   <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-2">
   <link rel="stylesheet" href="css/players-tab.css?v=1">
 </head>
@@ -130,12 +130,12 @@
           <section class="home-section" aria-labelledby="homeNewTitle">
             <h2 class="home-section-title" id="homeNewTitle">What's new</h2>
             <ul class="home-news">
+              <li><span class="home-news-badge">NEW</span><div><strong>Deck folders</strong><span>Sort your saved decks into folders you name yourself, by collection or however you like. In the Deck Builder: My decks → Folders… → + New folder, then pick a folder on each deck. Your decks show grouped by folder everywhere you choose one.</span></div></li>
               <li><span class="home-news-badge">NEW</span><div><strong>Start cards in the token zone</strong><span>In the Deck Builder, the ⚡ start-in-play menu has a new spot: Token Zone. Any number of cards can start there, face up, in practice and online.</span></div></li>
               <li><span class="home-news-badge fix">FIXED</span><div><strong>Reconnecting online</strong><span>After a refresh, the “Your opponent left the game” warning no longer sticks on the other player’s screen. And reconnecting at 0 life no longer deals you a whole new Life.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Hotkey combos</strong><span>Hotkeys can now use Ctrl, Alt and Shift with any key, including the arrows: ↑ for +1000 power, Alt + ↑ for cost, Ctrl + Shift + P to end your turn. Set one on the Hotkeys tab by holding the keys together. Plain-key hotkeys no longer go off while Ctrl or Alt is held.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Saved decks grouped by leader</strong><span>Your saved decks are now listed with each leader’s decks together, sorted by the leader’s color, newest deck first. Prefer a different order? Pick Leader &amp; last saved, or plain Last saved, at the top of My decks.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Hide cards from your search</strong><span>The Deck Builder has a second search box. Type what you don’t want to see, press Enter, and those cards disappear from the list. It uses the same rules as the first box, like <code>blocker || rush</code>. Searches with || inside brackets work properly now too.</span></div></li>
-              <li><span class="home-news-badge old">EARLIER</span><div><strong>Copy your deck image</strong><span>In the Deck Builder, Export ▾ → Copy image puts the picture of your deck straight on your clipboard, ready to paste into Discord or anywhere else. Save as image still downloads the PNG.</span></div></li>
           </section>
 
         </div>
@@ -451,6 +451,7 @@
                     <option value="leader-date">Sort: Leader &amp; last saved</option>
                     <option value="date">Sort: Last saved</option>
                   </select>
+                  <button class="ghost" type="button" id="newDeckFolder">+ New folder</button>
                   <button class="ghost" type="button" id="closeSavedDecks">Close</button>
                 </div>
                 <div id="savedDeckList" class="saved-deck-list"></div>
@@ -1359,15 +1360,15 @@
     </form>
   </dialog>
 
-  <script src="js/version.js?v=291"></script>
+  <script src="js/version.js?v=292"></script>
   <script src="js/rotate-prompt.js"></script>
   <script src="js/auth-ui.js?v=267"></script>
   <script src="js/boardBackground.js?v=2"></script>
   <script src="js/cards/cardCollections.js?v=draft-1"></script>
-  <script src="js/cards/decks.js?v=creation-11"></script>
+  <script src="js/cards/decks.js?v=creation-12"></script>
   <script src="js/manual-play.js?v=manual-28"></script>
-  <script src="app.js?v=creation-160"></script>
-  <script src="js/deck-v2.js?v=deckv2-10"></script>
+  <script src="app.js?v=creation-161"></script>
+  <script src="js/deck-v2.js?v=deckv2-11"></script>
   <script>
     // Home-page Turn Automation settings. Persists to localStorage under the
     // same key self.js reads at the start of each turn (getTurnAutomationSettings).

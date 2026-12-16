@@ -95,6 +95,7 @@ html.touch-device #multiplayerView.view.active { overflow: visible; }
 
 /* Deck tiles */
 .mpx-decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; }
+.mpx-folder-head { grid-column: 1 / -1; margin-top: 4px; color: #8fa398; font-size: .78rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 #multiplayerView .mpx-deck {
   display: flex; flex-direction: column; gap: 7px; padding: 8px; text-align: left; min-width: 0;
   border-radius: 12px; border: 2px solid var(--mpx-line); background: var(--mpx-surface-2);

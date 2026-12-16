@@ -272,7 +272,14 @@
             sortRow.append(sortSelect);
 
             const list = make("div", "v2-decklist");
-            decks.forEach(({ deck, index }) => {
+            // Folder headings, when there are folders (see groupDecksByFolder).
+            const groups = typeof savedDeckGroups === "function" ? savedDeckGroups() : [{ folder: null, items: decks }];
+            const foldered = groups.some(group => group.folder);
+            const heads = new Map();
+            groups.forEach(group => { if (foldered && group.items[0]) heads.set(group.items[0], group.folder ? `📁 ${group.folder.name}` : "No folder"); });
+            groups.flatMap(group => group.items).forEach(({ deck, index }, position, all) => {
+                const head = heads.get(all[position]);
+                if (head) list.append(make("div", "v2-folder-head", head));
                 const item = make("button", "v2-item v2-deck");
                 item.type = "button";
                 const leader = getCard(deck.leaderId);
@@ -289,7 +296,7 @@
             menu.append(list, sortRow);
         }
         menu.append(make("div", "v2-sep"),
-            menuItem("Manage or delete saved decks…", () => click("savedDecksTab")),
+            menuItem("Folders, or manage and delete saved decks…", () => click("savedDecksTab")),
             menuItem("DON!! decks…", () => click("donDeckTab")));
     }
 

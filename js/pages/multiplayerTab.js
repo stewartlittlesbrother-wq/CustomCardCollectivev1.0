@@ -584,7 +584,7 @@ function renderCreateBody() {
         <h3>Pick a deck</h3>
         <button type="button" class="mpx-link" data-goto-builder>Open the Deck Builder</button>
       </div>
-      <div class="mpx-decks">${decks.map(tileHtml).join("")}</div>
+      <div class="mpx-decks">${decksByFolderHtml(decks)}</div>
       <div class="mpx-summary">${summaryHtml(selected)}</div>`;
 
     body.querySelectorAll("[data-deck]").forEach((tile) => {
@@ -597,6 +597,17 @@ function renderCreateBody() {
     wireBuilderLinks(body);
     wireDonSelects(body);
     paintLazy(body);
+}
+
+// The deck tiles, under a heading per folder when the player has folders
+// (decks.js groupDecksByFolder; the order inside stays sortSavedDecks').
+function decksByFolderHtml(decks) {
+    const groups = typeof window.groupDecksByFolder === "function"
+        ? window.groupDecksByFolder(decks, (deck) => deck.name)
+        : [{ folder: null, items: decks }];
+    if (!groups.some((group) => group.folder)) return decks.map(tileHtml).join("");
+    return groups.map((group) => `<div class="mpx-folder-head">${group.folder ? `📁 ${esc(group.folder.name)}` : "No folder"}</div>`
+        + group.items.map(tileHtml).join("")).join("");
 }
 
 function tileHtml(deck) {

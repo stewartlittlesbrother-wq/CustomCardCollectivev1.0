@@ -168,6 +168,50 @@ function sortSavedDecks(items, pick, mode = getDeckSortMode()) {
     return rows.map(row => row.item);
 }
 
+// ── Deck folders ────────────────────────────────────────────────────────────
+// Folders the player makes for their saved decks (one per collection, say). Kept
+// apart from the decks (localStorage cc_deck_folders_v1, synced as one value):
+//   { folders: [{ id, name }], assign: { "<deck name>": "<folder id>" } }
+// A deck is matched by its name, since saving under the same name replaces it.
+const DECK_FOLDERS_KEY = "cc_deck_folders_v1";
+
+function getDeckFolders() {
+    try {
+        const data = JSON.parse(localStorage.getItem(DECK_FOLDERS_KEY) || "{}") || {};
+        const folders = (Array.isArray(data.folders) ? data.folders : [])
+            .filter(folder => folder && folder.id && folder.name);
+        const ids = new Set(folders.map(folder => folder.id));
+        const assign = {};
+        Object.entries(data.assign || {}).forEach(([name, id]) => { if (ids.has(id)) assign[name] = id; });
+        return { folders, assign };
+    } catch { return { folders: [], assign: {} }; }
+}
+
+function saveDeckFolders(data) {
+    try {
+        localStorage.setItem(DECK_FOLDERS_KEY, JSON.stringify({ folders: data.folders || [], assign: data.assign || {} }));
+    } catch {}
+    window.ccSyncPush && window.ccSyncPush(DECK_FOLDERS_KEY);
+}
+
+/** Split decks (already in display order) into folder groups: folders A-Z, then the
+ *  decks in no folder ({ folder: null }). nameOf(item) gives a deck's name.
+ *  keepEmpty also lists folders that have no decks yet. */
+function groupDecksByFolder(items, nameOf, { keepEmpty = false } = {}) {
+    const { folders, assign } = getDeckFolders();
+    const sorted = [...folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    const byId = new Map(sorted.map(folder => [folder.id, []]));
+    const loose = [];
+    (items || []).forEach(item => (byId.get(assign[nameOf(item)]) || loose).push(item));
+    const groups = sorted.map(folder => ({ folder, items: byId.get(folder.id) }))
+        .filter(group => keepEmpty || group.items.length);
+    if (loose.length || !groups.length) groups.push({ folder: null, items: loose });
+    return groups;
+}
+
+window.getDeckFolders = getDeckFolders;
+window.saveDeckFolders = saveDeckFolders;
+window.groupDecksByFolder = groupDecksByFolder;
 window.sortSavedDecks = sortSavedDecks;
 window.getDeckSortMode = getDeckSortMode;
 window.setDeckSortMode = setDeckSortMode;
