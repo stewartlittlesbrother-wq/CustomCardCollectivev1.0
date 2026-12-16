@@ -1752,6 +1752,14 @@ export async function startMatch(roomCode) {
 // gets a subscribeToPresence callback and can show a "they left" banner instead
 // of waiting forever. We re-arm on every reconnect via .info/connected so a
 // brief drop-and-return doesn't strand the flag as offline.
+//
+// Each open page has its own entry, presence/<slot>/conns/<id>, removed by the
+// server when THAT page goes. A refresh used to race: the old page's armed
+// "offline" write could reach the server after the new page said "online", which
+// left the player marked offline for good - the opponent's "left the game" banner
+// stuck until someone refreshed (and then it was stuck on the other side). An
+// old page can only remove its own entry, so it can't mark the new one offline.
+// `online` is still kept for clients from before this change, which read only that.
 export function setupPresence(roomCode, playerSlot, user) {
     if ((playerSlot !== "p1" && playerSlot !== "p2") || !user?.uid) {
         return () => {};
@@ -1759,31 +1767,43 @@ export function setupPresence(roomCode, playerSlot, user) {
 
     const code = cleanRoomCode(roomCode);
     const presenceRef = ref(database, `matches/${code}/presence/${playerSlot}`);
+    const connId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const connRef = ref(database, `matches/${code}/presence/${playerSlot}/conns/${connId}`);
+    const onlineRef = ref(database, `matches/${code}/presence/${playerSlot}/online`);
     const connectedRef = ref(database, ".info/connected");
 
     const unsubscribe = onValue(connectedRef, (snapshot) => {
         if (snapshot.val() !== true) return;
 
-        // Arm the server-side "offline" write FIRST so it is registered before we
+        // Arm the server-side clean-up FIRST so it is registered before we
         // announce ourselves online - otherwise a crash in the gap would leave us
         // marked online forever.
-        onDisconnect(presenceRef)
-            .set({ online: false, uid: user.uid, at: serverTimestamp() })
-            .then(() => set(presenceRef, {
+        onDisconnect(connRef).remove()
+            .then(() => onDisconnect(onlineRef).set(false))
+            .then(() => update(presenceRef, {
                 online: true,
                 uid: user.uid,
-                at: serverTimestamp()
+                at: serverTimestamp(),
+                [`conns/${connId}`]: true
             }))
             .catch(() => {});
     });
 
     return () => {
         unsubscribe();
-        // Cancel the armed disconnect and mark ourselves cleanly offline on a
-        // normal teardown (e.g. navigating back to the lobby).
-        onDisconnect(presenceRef).cancel().catch(() => {});
-        set(presenceRef, { online: false, uid: user.uid, at: serverTimestamp() }).catch(() => {});
+        // Cancel the armed clean-up and leave cleanly on a normal teardown (e.g.
+        // navigating back to the lobby).
+        onDisconnect(connRef).cancel().catch(() => {});
+        onDisconnect(onlineRef).cancel().catch(() => {});
+        update(presenceRef, { online: false, at: serverTimestamp(), [`conns/${connId}`]: null }).catch(() => {});
     };
+}
+
+/** Is this presence entry online? true / false, or null when there's no entry yet. */
+export function presenceOnline(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    if (entry.conns && typeof entry.conns === "object") return Object.keys(entry.conns).length > 0;
+    return entry.online !== false;
 }
 
 export function subscribeToPresence(roomCode, callback) {

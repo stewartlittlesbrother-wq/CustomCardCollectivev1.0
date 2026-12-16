@@ -562,6 +562,7 @@ function applyOnlinePlayerState(playerKey) {
         player.deck = hydrateCards(zones.deck || []);
         player.life = hydrateCards(zones.life || []);
         player.deckTopReveal = zones.deckTopReveal || null;
+        player.lifeLaidFor = zones.lifeLaidFor || null;
 
         // Self-heal the token menu for matches whose document was written before
         // tokens existed: rebuild it from the deck this player actually chose.
@@ -1252,7 +1253,10 @@ function autoLayLifeForPlayer(player, { topUp = false } = {}) {
 }
 
 // Lay the OWN player's life once, when an online match reaches the main phase
-// (after mulligan). Guarded so it only runs a single time per game.
+// (after mulligan). Guarded so it only runs a single time per game - and that is
+// remembered in the player's saved zones (lifeLaidFor = the game's id), because
+// the in-page flag starts over on a reload: reconnecting at 0 life used to deal a
+// whole new Life.
 let onlineLifeAutoLaid = false;
 function maybeAutoLayOnlineLife() {
     if (!isOnlineMatch || isSpectator) return;
@@ -1270,6 +1274,15 @@ function maybeAutoLayOnlineLife() {
     if (!player) return;
 
     onlineLifeAutoLaid = true;
+    const gameId = onlinePublicState?.gameId || "";
+    if (gameId && player.lifeLaidFor === gameId) return;
+    // A game from before lifeLaidFor existed: past the opening turns, Life was laid
+    // long ago - an empty Life now means it was taken, not that it was never dealt.
+    if (!player.lifeLaidFor && Number(onlinePublicState?.turnNumber || 1) > 2) {
+        player.lifeLaidFor = gameId || null;
+        return;
+    }
+    player.lifeLaidFor = gameId || null;
     const { laid, needsManual } = autoLayLifeForPlayer(player, {
         // Only at the very start of the game: "start in life" picks count toward
         // the leader's life, the rest is laid from the deck.
@@ -1833,7 +1846,7 @@ function reportTournamentResult(winnerSlot) {
     if (!winnerUid) return;
     tournamentContext.iWon = winnerSlot === playerSlot;
     Promise.all([
-        import("../firebase/tournamentService.js?v=tab-3"),
+        import("../firebase/tournamentService.js?v=tab-4"),
         import("../core/tournamentEngine.js?v=tab-1")
     ])
         .then(async ([service, engine]) => {
@@ -2133,7 +2146,9 @@ function createOwnPrivateStateFromLocal(player) {
         deck: stripCards(player.deck || []),
         life: stripCards(player.life || []),
         // A revealed top card (see deckTopRevealOf), so a reload keeps it.
-        deckTopReveal: deckTopRevealOf(player) ? player.deckTopReveal : null
+        deckTopReveal: deckTopRevealOf(player) ? player.deckTopReveal : null,
+        // The game whose Life was already laid (see maybeAutoLayOnlineLife).
+        lifeLaidFor: player.lifeLaidFor || null
     };
     return {
         selectedDeck: onlinePrivateState?.selectedDeck || null,
@@ -2665,7 +2680,7 @@ async function initializeOnlineMultiplayer() {
     }
 
     try {
-        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-2"));
+        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-3"));
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -2742,7 +2757,7 @@ async function initializeSpectatorMatch() {
     installSpectatorInteractionGuard();
 
     try {
-        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-2");
+        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-3");
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -2852,7 +2867,10 @@ function applyOpponentPresence(presence) {
     // second player hasn't armed presence yet, and once it's over the banner
     // would just be noise on the game-over screen.
     const inProgress = phase && phase !== "waiting" && phase !== "gameOver";
-    const opponentOffline = entry && entry.online === false;
+    // Any of their open pages counts (see presenceOnline in multiplayerService.js).
+    const opponentOffline = typeof onlineMultiplayerService?.presenceOnline === "function"
+        ? onlineMultiplayerService.presenceOnline(entry) === false
+        : Boolean(entry && entry.online === false);
 
     if (opponentOffline && inProgress) {
         // Debounce: start the grace timer once. If the opponent comes back (any
