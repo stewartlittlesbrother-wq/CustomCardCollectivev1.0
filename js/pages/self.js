@@ -835,6 +835,7 @@ function applyOnlinePublicState(publicState = {}) {
         currentAttack: publicState.currentAttack || null,
         highlights: normalizeHighlights(publicState.highlights),
         gameId: publicState.gameId || null,              // per dealt game (win/loss record)
+        friendly: publicState.friendly === true,          // both agreed: off every record (see answerOffer)
         turnStartedAt: Number(publicState.turnStartedAt) || 0,   // game clock
         clock: publicState.clock || null,                         // game clock banks { total, p1, p2 }
         player1: publicState.player1 || null,
@@ -1555,8 +1556,10 @@ function handleOnlineGameOver() {
         return;
     }
 
-    const winnerPlayerKey = getPlayerKeyFromOnlineSlot(onlinePublicState.winner);
-    const winnerPlayer = winnerPlayerKey ? gameState[winnerPlayerKey] : null;
+    // An agreed draw (see answerOffer) has no winner.
+    const isDraw = onlinePublicState.winner === "draw";
+    const winnerPlayerKey = isDraw ? null : getPlayerKeyFromOnlineSlot(onlinePublicState.winner);
+    const winnerPlayer = isDraw ? { name: "Nobody" } : (winnerPlayerKey ? gameState[winnerPlayerKey] : null);
 
     if (!winnerPlayer) {
         return;
@@ -1586,15 +1589,19 @@ function handleOnlineGameOver() {
     // each side reads "You Won" or "You Lost" on their own screen. Spectators
     // aren't playing, so they just see who won.
     const winnerLabel = onlinePlayerLabels[onlinePublicState.winner] || winnerPlayer.name;
-    const outcomeText = isSpectator
-        ? `${winnerLabel} Wins`
-        : (onlinePublicState.winner === playerSlot ? "You Won" : "You Lost");
+    const outcomeText = isDraw ? "Draw"
+        : isSpectator
+            ? `${winnerLabel} Wins`
+            : (onlinePublicState.winner === playerSlot ? "You Won" : "You Lost");
 
-    // A tournament match: write the winner into the bracket now (before anyone can
-    // press anything on the game-over screen).
-    reportTournamentResult(onlinePublicState.winner);
-    // Count it in this account's win/loss record (once per game).
-    recordOnlineResult(onlinePublicState.winner === playerSlot);
+    if (!isDraw) {
+        // A tournament match: write the winner into the bracket now (before anyone can
+        // press anything on the game-over screen).
+        reportTournamentResult(onlinePublicState.winner);
+        // Count it in this account's win/loss record (once per game) - unless the
+        // players made it friendly (recordOnlineResult checks).
+        recordOnlineResult(onlinePublicState.winner === playerSlot);
+    }
 
     showGameOverPopup(
         winnerPlayer,
@@ -1609,6 +1616,8 @@ function handleOnlineGameOver() {
 // Each player records their own result once per dealt game (public/gameId), then
 // the game-over screen shows the updated record.
 async function recordOnlineResult(won) {
+    // A friendly game (both players agreed, see answerOffer) stays off every record.
+    if (onlinePublicState?.friendly) return;
     recordProfileGame(won);
     if (isSpectator || !onlineMultiplayerService?.recordMatchResult) return;
     if (!onlineUser || onlineUser.isAnonymous || !onlinePublicState?.gameId) return;
@@ -1846,7 +1855,7 @@ function reportTournamentResult(winnerSlot) {
     if (!winnerUid) return;
     tournamentContext.iWon = winnerSlot === playerSlot;
     Promise.all([
-        import("../firebase/tournamentService.js?v=tab-5"),
+        import("../firebase/tournamentService.js?v=tab-6"),
         import("../core/tournamentEngine.js?v=tab-1")
     ])
         .then(async ([service, engine]) => {
@@ -2680,7 +2689,7 @@ async function initializeOnlineMultiplayer() {
     }
 
     try {
-        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-4"));
+        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-5"));
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -2718,6 +2727,7 @@ async function initializeOnlineMultiplayer() {
             (privateState) => applyOnlinePrivateState(privateState || {})
         );
         startGiftMailbox();   // cards the opponent gives me (see giveCardToOpponent)
+        startOfferWatch();    // draw / friendly offers (see sendOffer)
 
         addGameLog(`Connected to online room ${roomCode} as ${playerSlot.toUpperCase()}.`);
         updateOnlinePhaseButton();
@@ -2757,7 +2767,7 @@ async function initializeSpectatorMatch() {
     installSpectatorInteractionGuard();
 
     try {
-        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-4");
+        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-5");
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -3013,6 +3023,177 @@ async function handleOnlineConcede() {
 }
 
 window.handleOnlineConcede = handleOnlineConcede;
+
+// ── Offer a draw / make the game friendly ────────────────
+// Either player can offer, and the other accepts or declines. A draw ends the
+// game at once (winner "draw"); a friendly game keeps going. Neither counts on a
+// win/loss record or the ranked ladder (public.friendly). Not in tournament
+// games, where a match needs a winner. The open offer is matches/<room>/offer =
+// { kind: "draw" | "friendly", from, gameId, at }; a new deal clears it.
+let currentOffer = null;
+let offerUnsubscribe = null;
+let offerSeenAt = 0;
+let offerMineAt = 0;
+let friendlyAnnounced = "";
+
+function offersAllowed() {
+    return isOnlineMatch && !isSpectator && !tournamentContext && Boolean(onlinePublicState?.gameId)
+        && onlinePublicState.phase !== "gameOver";
+}
+
+// An offer only counts for the game it was made in.
+function liveOffer() {
+    const offer = currentOffer;
+    return offer && offer.gameId === onlinePublicState?.gameId && onlinePublicState?.phase !== "gameOver" ? offer : null;
+}
+
+function startOfferWatch() {
+    if (isSpectator || offerUnsubscribe || !onlineFirebaseApp || !roomCode) return;
+    firebaseDb().then(db => {
+        offerUnsubscribe = db.onValue(db.ref(onlineFirebaseApp.database, `matches/${roomCode}/offer`), (snap) => {
+            const before = currentOffer;
+            currentOffer = snap.val() || null;
+            // My offer went away without the game changing: it was declined.
+            if (before && before.from === playerSlot && !currentOffer && offerMineAt === before.at
+                && onlinePublicState?.phase !== "gameOver" && !(before.kind === "friendly" && onlinePublicState?.friendly)) {
+                addGameLog(before.kind === "draw" ? "Your draw offer was declined." : "Your friendly-game request was declined.");
+            }
+            renderOfferUi();
+        });
+    }).catch(error => console.warn("Couldn't watch for draw offers:", error));
+}
+
+async function sendOffer(kind) {
+    if (!offersAllowed() || (kind === "friendly" && onlinePublicState.friendly)) return;
+    try {
+        const db = await firebaseDb();
+        const at = Date.now();
+        offerMineAt = at;
+        await db.set(db.ref(onlineFirebaseApp.database, `matches/${roomCode}/offer`),
+            { kind, from: playerSlot, gameId: onlinePublicState.gameId, at });
+        addGameLog(kind === "draw" ? "You offered a draw." : "You asked to make this game friendly.");
+    } catch (error) {
+        console.error(error);
+        addGameLog(`Couldn't send the offer: ${error.message}`);
+    }
+}
+
+async function clearOffer() {
+    const db = await firebaseDb();
+    await db.remove(db.ref(onlineFirebaseApp.database, `matches/${roomCode}/offer`));
+}
+
+async function answerOffer(accept) {
+    const offer = liveOffer();
+    if (!offer || offer.from === playerSlot) return;
+    try {
+        if (accept && offer.kind === "draw") {
+            await onlineMultiplayerService.updatePublicState(roomCode, {
+                phase: "gameOver",
+                winner: "draw",
+                friendly: true,
+                gameOverReasonTitle: "Draw",
+                gameOverReasonText: "Both players agreed to a draw. It doesn't count on either record."
+            });
+        } else if (accept) {
+            await onlineMultiplayerService.updatePublicState(roomCode, { friendly: true });
+        } else {
+            addGameLog(offer.kind === "draw" ? "You declined the draw." : "You declined the friendly game.");
+        }
+        await clearOffer();
+    } catch (error) {
+        console.error(error);
+        addGameLog(`Couldn't answer the offer: ${error.message}`);
+    }
+}
+
+function offerButton(id, label, title, onClick) {
+    let button = document.getElementById(id);
+    if (!button) {
+        const anchor = document.getElementById("concedeBtn");
+        if (!anchor) return null;
+        button = document.createElement("button");
+        button.id = id;
+        button.className = "tool-btn secondary";
+        button.style.cssText = "width: 100%; margin-top: 6px;";
+        button.textContent = label;
+        button.title = title;
+        button.addEventListener("click", onClick);
+        (document.getElementById("offerFriendlyBtn") || anchor).after(button);
+    }
+    return button;
+}
+
+function renderOfferUi() {
+    const allowed = offersAllowed();
+    const friendly = Boolean(onlinePublicState?.friendly);
+    const opponent = onlinePlayerLabels[playerSlot === "p1" ? "p2" : "p1"] || "Your opponent";
+
+    // Sidebar: the two offer buttons, and a note once the game is friendly.
+    const friendlyButton = offerButton("offerFriendlyBtn", "Make it friendly",
+        "Ask to keep playing without this game counting on either record", () => sendOffer("friendly"));
+    const drawButton = offerButton("offerDrawBtn", "🤝 Offer a draw",
+        "Ask to end the game as a draw (it won't count on either record)", () => sendOffer("draw"));
+    const pending = liveOffer();
+    friendlyButton?.classList.toggle("hidden", !allowed || friendly);
+    drawButton?.classList.toggle("hidden", !allowed);
+    [friendlyButton, drawButton].forEach(button => { if (button) button.disabled = Boolean(pending); });
+
+    let note = document.getElementById("friendlyGameNote");
+    if (friendly && allowed && !note) {
+        note = document.createElement("div");
+        note.id = "friendlyGameNote";
+        note.className = "friendly-game-note";
+        note.textContent = "🤝 Friendly game - it won't count on your record";
+        (drawButton || document.getElementById("concedeBtn"))?.after(note);
+    } else if (!(friendly && allowed) && note) {
+        note.remove();
+    }
+    const gameId = onlinePublicState?.gameId || "";
+    if (friendly && gameId && friendlyAnnounced !== gameId && onlinePublicState?.winner !== "draw") {
+        friendlyAnnounced = gameId;
+        addGameLog("This game is now friendly - it won't count on either record.");
+    }
+
+    // The banner: waiting on my offer, or answering theirs.
+    let banner = document.getElementById("offerBanner");
+    if (!pending || !allowed) { banner?.remove(); return; }
+    const mine = pending.from === playerSlot;
+    const key = `${pending.at}:${mine}`;
+    if (banner && banner.dataset.key === key) return;
+    banner?.remove();
+    banner = document.createElement("div");
+    banner.id = "offerBanner";
+    banner.className = "offer-banner";
+    banner.dataset.key = key;
+    const text = document.createElement("span");
+    text.textContent = mine
+        ? (pending.kind === "draw" ? `Draw offered - waiting for ${opponent} to answer…` : `Friendly game asked - waiting for ${opponent} to answer…`)
+        : (pending.kind === "draw"
+            ? `${opponent} offers a draw. The game would end now, and it won't count on either record.`
+            : `${opponent} wants to make this game friendly: you keep playing, but it won't count on either record.`);
+    const buttons = document.createElement("div");
+    buttons.className = "offer-banner__buttons";
+    const make = (label, cls, onClick) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.textContent = label;
+        b.addEventListener("click", onClick);
+        buttons.appendChild(b);
+    };
+    if (mine) make("Cancel", "offer-no", () => clearOffer().catch(() => {}));
+    else {
+        make("Accept", "offer-yes", () => answerOffer(true));
+        make("Decline", "offer-no", () => answerOffer(false));
+    }
+    banner.append(text, buttons);
+    document.body.appendChild(banner);
+    if (!mine && offerSeenAt !== pending.at) {
+        offerSeenAt = pending.at;
+        addGameLog(pending.kind === "draw" ? `${opponent} offered a draw.` : `${opponent} asked to make this game friendly.`);
+    }
+}
 
 async function handleOnlinePassTurn() {
     if (!isOnlineMatch) return;
@@ -4533,6 +4714,7 @@ function playLoseSound() {
 
 function playOutcomeSound(outcomeText) {
     if (isSpectator) return;                    // spectators just watch
+    if (outcomeText === "Draw") return;         // nobody won
     if (outcomeText === "You Lost") playLoseSound();
     else playWinSound();                        // "You Won", or a solo game ending
 }
@@ -4556,7 +4738,7 @@ function showGameOverPopup(winnerPlayer, reasonTitle = "Victory", reasonText = "
     const popup = document.createElement("div");
     popup.className = "game-over-popup";
     if (outcomeText) {
-        popup.classList.add(outcomeText === "You Won" ? "outcome-won" : "outcome-lost");
+        popup.classList.add(outcomeText === "You Won" ? "outcome-won" : outcomeText === "Draw" ? "outcome-draw" : "outcome-lost");
     }
 
     const title = document.createElement("h2");
@@ -12341,6 +12523,7 @@ function updateOnlinePhaseButton() {
 
     // Conceding only means anything against a real opponent.
     concedeButton?.classList.toggle("hidden", !isOnlineMatch);
+    renderOfferUi();
 
     // Spectators never act: no End Turn, no Concede, just a static label.
     if (isSpectator) {

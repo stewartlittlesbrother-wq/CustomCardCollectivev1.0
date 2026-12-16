@@ -6779,7 +6779,7 @@ function openPlayersTab() {
   if (playersTabModule) { playersTabModule.show(); return; }
   if (playersTabLoading) return;
   playersTabLoading = true;
-  import("./js/pages/playersTab.js?v=4")
+  import("./js/pages/playersTab.js?v=5")
     .then(mod => {
       playersTabModule = mod;
       if (state.activeView === "players") mod.show();
@@ -6860,7 +6860,7 @@ function openTournamentsTab() {
       return openDeckFromTournament(deck);
     }
   };
-  import("./js/pages/tournaments.js?v=tab-6")
+  import("./js/pages/tournaments.js?v=tab-7")
     .then(mod => {
       tournamentsTabModule = mod;
       if (state.activeView === "tournaments") mod.show();
@@ -6903,7 +6903,7 @@ function openMultiplayerTab() {
         .sort((a, b) => a.name.localeCompare(b.name));
     }
   };
-  import("./js/pages/multiplayerTab.js?v=mpx-16")
+  import("./js/pages/multiplayerTab.js?v=mpx-17")
     .then(mod => {
       multiplayerTabModule = mod;
       if (state.activeView === "multiplayer") mod.show();
@@ -9196,7 +9196,7 @@ async function maybeStartMultiplayerDraft() {
   try {
     [firebaseApp, svc] = await Promise.all([
       import("./js/firebase/firebaseApp.js"),
-      import("./js/firebase/multiplayerService.js?v=quick-4")
+      import("./js/firebase/multiplayerService.js?v=quick-5")
     ]);
     await firebaseApp.signInGuest();
   } catch (e) {

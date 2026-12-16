@@ -1144,6 +1144,9 @@ function buildFreshMatchPayload(player1, player2, player1Deck, player2Deck, rema
         "public/winner": null,
         "public/gameOverReasonTitle": null,
         "public/gameOverReasonText": null,
+        // A new game starts counting again, with no draw / friendly offer open.
+        "public/friendly": null,
+        offer: null,
         "public/firstPlayer": null,
         "public/secondPlayer": null,
         "public/playerTurns": {

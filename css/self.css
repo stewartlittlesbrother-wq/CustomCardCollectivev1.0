@@ -4490,6 +4490,35 @@ body.spectator-mode [draggable="true"] {
     display: none;
 }
 
+/* Draw / friendly offers (renderOfferUi in self.js): along the top, so the board
+   stays playable while an offer is open. */
+.offer-banner {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2147483100;
+    max-width: min(92vw, 560px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(77, 255, 158, .45);
+    background: rgba(10, 24, 18, .97);
+    color: #e6fff2;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+.offer-banner > span { flex: 1 1 260px; }
+.offer-banner__buttons { display: flex; gap: 8px; }
+.offer-banner button { padding: 7px 14px; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.offer-banner .offer-yes { background: #10b981; color: #04120b; }
+.offer-banner .offer-no { background: rgba(255, 255, 255, .14); color: #fff; }
+.friendly-game-note { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(16, 185, 129, .15); color: #a7f3d0; font-size: 12px; font-weight: 700; text-align: center; }
+.game-over-popup.outcome-draw h2 { color: #fcd34d; }
+
 .disconnect-banner__icon {
     font-size: 1.6rem;
     line-height: 1;

@@ -9,7 +9,7 @@ import {
     cancelTournament,
     deleteTournament,
     isPermissionError
-} from "../firebase/tournamentService.js?v=tab-5";
+} from "../firebase/tournamentService.js?v=tab-6";
 import { watchDecks, deckListText } from "../firebase/tournamentDecks.js?v=tab-2";
 import { openViewDialog } from "./tournamentDeckUi.js?v=tab-2";
 import {
