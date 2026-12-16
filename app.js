@@ -6693,7 +6693,7 @@ function openPlayersTab() {
   if (playersTabModule) { playersTabModule.show(); return; }
   if (playersTabLoading) return;
   playersTabLoading = true;
-  import("./js/pages/playersTab.js?v=3")
+  import("./js/pages/playersTab.js?v=4")
     .then(mod => {
       playersTabModule = mod;
       if (state.activeView === "players") mod.show();
@@ -6774,7 +6774,7 @@ function openTournamentsTab() {
       return openDeckFromTournament(deck);
     }
   };
-  import("./js/pages/tournaments.js?v=tab-5")
+  import("./js/pages/tournaments.js?v=tab-6")
     .then(mod => {
       tournamentsTabModule = mod;
       if (state.activeView === "tournaments") mod.show();
@@ -6817,7 +6817,7 @@ function openMultiplayerTab() {
         .sort((a, b) => a.name.localeCompare(b.name));
     }
   };
-  import("./js/pages/multiplayerTab.js?v=mpx-14")
+  import("./js/pages/multiplayerTab.js?v=mpx-15")
     .then(mod => {
       multiplayerTabModule = mod;
       if (state.activeView === "multiplayer") mod.show();
@@ -7210,14 +7210,15 @@ function clearDeck() {
 
 // ── Starting cards (start already in play) ───────────────────────────────────
 // The zones a card can be placed in at match start, with how many cards TOTAL
-// may start in each (stage holds one, the character field five; the piles are
-// unbounded). "Deck" isn't listed - it's the default (no entry).
+// may start in each (stage holds one, the character field five; the piles - hand,
+// life, trash and the token zone - are unbounded). "Deck" isn't listed - it's the default (no entry).
 const START_ZONES = [
   { key: "characters", label: "Character Field", cap: 5 },
   { key: "stage",      label: "Stage",           cap: 1 },
   { key: "hand",       label: "Hand",            cap: Infinity },
   { key: "life",       label: "Life",            cap: Infinity },
-  { key: "trash",      label: "Trash",           cap: Infinity }
+  { key: "trash",      label: "Trash",           cap: Infinity },
+  { key: "tokens",     label: "Token Zone",      cap: Infinity }
 ];
 const START_ZONE_LABEL = Object.fromEntries(START_ZONES.map(z => [z.key, z.label]));
 
@@ -9086,7 +9087,7 @@ async function maybeStartMultiplayerDraft() {
   try {
     [firebaseApp, svc] = await Promise.all([
       import("./js/firebase/firebaseApp.js"),
-      import("./js/firebase/multiplayerService.js?v=quick-3")
+      import("./js/firebase/multiplayerService.js?v=quick-4")
     ]);
     await firebaseApp.signInGuest();
   } catch (e) {

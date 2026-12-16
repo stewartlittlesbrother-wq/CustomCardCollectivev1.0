@@ -1846,7 +1846,7 @@ function reportTournamentResult(winnerSlot) {
     if (!winnerUid) return;
     tournamentContext.iWon = winnerSlot === playerSlot;
     Promise.all([
-        import("../firebase/tournamentService.js?v=tab-4"),
+        import("../firebase/tournamentService.js?v=tab-5"),
         import("../core/tournamentEngine.js?v=tab-1")
     ])
         .then(async ([service, engine]) => {
@@ -2680,7 +2680,7 @@ async function initializeOnlineMultiplayer() {
     }
 
     try {
-        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-3"));
+        onlineMultiplayerService = trackOnlineWrites(await import("../firebase/multiplayerService.js?v=quick-4"));
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -2757,7 +2757,7 @@ async function initializeSpectatorMatch() {
     installSpectatorInteractionGuard();
 
     try {
-        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-3");
+        onlineMultiplayerService = await import("../firebase/multiplayerService.js?v=quick-4");
         onlineFirebaseApp = await import("../firebase/firebaseApp.js");
         await onlineFirebaseApp.signInGuest();
         onlineUser = await onlineFirebaseApp.waitForUser();
@@ -3275,7 +3275,7 @@ function createInitialPlayerState(playerName, deckDefinition) {
     };
 
     // Move any "start in play" cards out of the freshly-built deck into their
-    // chosen zones (character field, stage, trash, life, hand). If a second row
+    // chosen zones (character field, stage, trash, life, hand, token zone). If a second row
     // of character slots is needed for them, turn it on so they're all visible.
     if (typeof applyStartingCards === "function") {
         applyStartingCards(player, selectedDeck.startingCards);
@@ -6441,8 +6441,9 @@ function renderTokenZone(player, playerKey, areaId) {
 
     area.innerHTML = "";
 
-    // A deck with no token types has no token zone at all - tokens are optional.
-    if (tokenTypes.length === 0) {
+    // A deck with no token types has no token zone at all - tokens are optional -
+    // unless cards are sitting in it (a "start in the token zone" pick).
+    if (tokenTypes.length === 0 && pile.length === 0) {
         area.classList.add("hidden");
         return;
     }
@@ -6482,7 +6483,9 @@ function renderTokenZone(player, playerKey, areaId) {
         area.appendChild(count);
     }
 
-    // Small always-visible control to put more tokens into the pile.
+    // Small always-visible control to put more tokens into the pile (only for a
+    // deck that has token types to pick from).
+    if (tokenTypes.length === 0) return;
     const addButton = document.createElement("button");
     addButton.className = "token-add-btn";
     addButton.textContent = "+";

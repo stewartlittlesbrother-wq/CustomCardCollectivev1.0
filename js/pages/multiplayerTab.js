@@ -35,7 +35,7 @@ import {
     keepQuickMatchAlive,
     cancelQuickMatch,
     subscribeToQuickMatch
-} from "../firebase/multiplayerService.js?v=quick-3";
+} from "../firebase/multiplayerService.js?v=quick-4";
 
 const host = window.ccMpHost || {};
 

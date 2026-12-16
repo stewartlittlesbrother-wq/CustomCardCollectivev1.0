@@ -319,7 +319,7 @@ function warnAboutMissingStarters(selectedDeck, privateState) {
     });
     const placed = (privateState.characters || []).length + (privateState.stage ? 1 : 0)
         + (privateState.trash || []).length + (privateState.life || []).length
-        + (privateState.hand || []).length;
+        + (privateState.hand || []).length + (privateState.tokens || []).length;
     if (placed < expected) {
         console.warn(`"${selectedDeck.name}": ${expected - placed} of ${expected} "start in play" cards could not be placed (not in the deck or not loaded).`);
     }
@@ -391,6 +391,8 @@ function createInitialPrivateState(selectedDeck, artPrefs = null) {
         // createInitialPublicPlayerState mirrors these onto the visible board.
         characters: [],
         trash: [],
+        // The token zone's cards (starters set to "Token Zone"), not tokenTypes.
+        tokens: [],
         leader,
         leader2,
         stage: null,
@@ -504,7 +506,7 @@ function createInitialPublicPlayerState(privateState) {
         trash: (privateState.trash || []).map(strip),
         extraFaceUp: [],
         extraFaceDown: [],
-        tokens: [],
+        tokens: (privateState.tokens || []).map(strip),
         tokenTypes: (privateState.tokenTypes || []).map(strip),
         floatingDon: [],
         don: 0,
