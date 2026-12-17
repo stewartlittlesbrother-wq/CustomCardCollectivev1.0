@@ -7862,3 +7862,49 @@ html:not(.deck-v2) .deck-tabs > .active {
 html:not(.deck-v2) .deck-tabs > .active::before {
   background: linear-gradient(#f4f4f4, #a2a2a2);
 }
+
+/* v298: snug Deck Builder bar (classic layout). The background hugs the
+   controls - no 40px buttons, no gap under them - the leader reminder is a
+   pill inside the bar instead of its own row, and the deck below gets the room. */
+html:not(.deck-v2) .deck-table > .deck-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 0;
+  padding: 4px 8px;
+}
+html:not(.deck-v2) .deck-toolbar .deck-name-field { flex: 0 1 auto; min-width: 0; }
+html:not(.deck-v2) .deck-toolbar .deck-name-field input { min-height: 26px; height: 26px; padding: 2px 7px; }
+html:not(.deck-v2) .deck-toolbar .deck-counts { flex: none; align-items: center; }
+html:not(.deck-v2) .deck-toolbar .warnings {
+  display: flex;
+  flex: 1 1 140px;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+html:not(.deck-v2) .deck-toolbar .warnings:empty { display: none; }
+html:not(.deck-v2) .deck-toolbar .warning {
+  min-width: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: .76rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not(.deck-v2) .deck-toolbar .deck-tools { margin: 0 0 0 auto; gap: 5px; align-items: center; }
+html:not(.deck-v2) .deck-toolbar .deck-tools button {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 11px;
+  font-size: .8rem;
+  line-height: 1;
+  border-radius: 6px;
+}
+/* Tabs, bar, deck: the warning row is gone, so the deck takes the stretchy row. */
+html:not(.deck-v2) .deck-table { grid-template-rows: auto auto minmax(0, 1fr); }
