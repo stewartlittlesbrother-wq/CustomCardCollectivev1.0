@@ -269,18 +269,8 @@ const manualPlay = {
             document.querySelectorAll(".split-drop-zone").forEach(z => z.remove());
             splitZoneOwner = null;
         };
-        // Helper to show TOP/BOTTOM split drop indicators over a pile (life or deck)
-        const showSplitDropZone = (zone) => {
-            // Only (re)build when the hovered pile changes. The indicators are
-            // appended to <body>, and the old code checked the ZONE for them — which
-            // never matched — so every dragover frame appended two MORE, piling up
-            // thousands of fixed full-screen divs and freezing the board. Now it's
-            // a no-op once shown for the current pile.
-            if (splitZoneOwner === zone && document.querySelector(".split-drop-zone")) return;
-            clearSplitDropZones();
-            splitZoneOwner = zone;
-            const rect = zone.getBoundingClientRect();
-
+        // Build one pile's TOP / BOTTOM marker pair on <body> over rect; returns both.
+        const makeSplitPair = (rect) => {
             const topZone = document.createElement("div");
             topZone.className = "split-drop-zone split-top-zone";
             topZone.textContent = "TOP";
@@ -326,6 +316,19 @@ const manualPlay = {
 
             document.body.appendChild(topZone);
             document.body.appendChild(bottomZone);
+            return { top: topZone, bottom: bottomZone };
+        };
+        // Helper to show TOP/BOTTOM split drop indicators over a pile (life or deck)
+        const showSplitDropZone = (zone) => {
+            // Only (re)build when the hovered pile changes. The indicators are
+            // appended to <body>, and the old code checked the ZONE for them — which
+            // never matched — so every dragover frame appended two MORE, piling up
+            // thousands of fixed full-screen divs and freezing the board. Now it's
+            // a no-op once shown for the current pile.
+            if (splitZoneOwner === zone && document.querySelector(".split-drop-zone")) return;
+            clearSplitDropZones();
+            splitZoneOwner = zone;
+            makeSplitPair(zone.getBoundingClientRect());
         };
 
         // Resolve which character slot a drop should land in: the exact slot the
@@ -1669,30 +1672,37 @@ const manualPlay = {
         };
 
         let ptrDrag = null;
-        // Over a Deck or Life pile mid-drag, show the TOP / BOTTOM halves and
-        // light up the one the card will go to (v301). The native drag drew these;
-        // they went missing when the pointer drag replaced it. Upper half = top,
-        // the same rule the drop handlers use. Cleared on drop/cancel by
-        // clearAllHighlights().
-        const showPointerSplit = (x, y) => {
-            const under = document.elementFromPoint(x, y);
-            const pile = under && typeof under.closest === "function"
-                ? (under.closest(".deck-area") || under.closest(".life-area"))
-                : null;
-            if (!pile) { if (document.querySelector(".split-drop-zone")) clearSplitDropZones(); return; }
-            showSplitDropZone(pile);
-            const rect = pile.getBoundingClientRect();
-            const isTop = y < rect.top + rect.height / 2;
-            const top = document.querySelector(".split-top-zone");
-            const bottom = document.querySelector(".split-bottom-zone");
-            if (top) {
-                top.style.backgroundColor = isTop ? "rgba(255, 255, 0, 0.38)" : "rgba(255, 255, 0, 0.08)";
-                top.style.borderStyle = isTop ? "solid" : "dashed";
-            }
-            if (bottom) {
-                bottom.style.backgroundColor = isTop ? "rgba(255, 100, 100, 0.08)" : "rgba(255, 100, 100, 0.38)";
-                bottom.style.borderStyle = isTop ? "dashed" : "solid";
-            }
+        // TOP / BOTTOM markers for the pointer drag. From the moment a drag starts
+        // (v303 - not only once you reach the pile), every Deck and Life pile of
+        // the dragged card's owner shows its two halves, and the half under the
+        // pointer lights up. Upper half = top, the rule the drop handlers use.
+        // Cleared on drop/cancel by clearAllHighlights().
+        const OWN_PILE_IDS = {
+            player1: ["player1DeckArea", "opponentLifeArea"],   // opponentLifeArea renders player1's Life
+            player2: ["player2DeckArea", "lifeArea"]
+        };
+        let splitPiles = [];
+        const showAllSplitZones = (playerKey) => {
+            clearSplitDropZones();
+            splitPiles = [];
+            (OWN_PILE_IDS[playerKey] || []).forEach(id => {
+                const pile = document.getElementById(id);
+                if (!pile) return;
+                const rect = pile.getBoundingClientRect();
+                if (rect.width < 8 || rect.height < 8) return;      // hidden / collapsed pile
+                splitPiles.push({ rect, ...makeSplitPair(rect) });
+            });
+        };
+        const markSplitHover = (x, y) => {
+            splitPiles.forEach(({ rect, top, bottom }) => {
+                const inside = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+                const onTop = inside && y < rect.top + rect.height / 2;
+                const onBottom = inside && !onTop;
+                top.style.backgroundColor = onTop ? "rgba(255, 255, 0, 0.38)" : "rgba(255, 255, 0, 0.1)";
+                top.style.borderStyle = onTop ? "solid" : "dashed";
+                bottom.style.backgroundColor = onBottom ? "rgba(255, 100, 100, 0.38)" : "rgba(255, 100, 100, 0.1)";
+                bottom.style.borderStyle = onBottom ? "solid" : "dashed";
+            });
         };
         const moveGhost = (ghost, x, y) => {
             const w = ghost.offsetWidth, h = ghost.offsetHeight;
@@ -1747,9 +1757,10 @@ const manualPlay = {
                 ptrDrag.ghost = makeDragGhost(ptrDrag.srcEl, e.clientX, e.clientY);
                 if (ptrDrag.srcEl) ptrDrag.srcEl.style.opacity = "0.4";
                 highlightAllZones();
+                showAllSplitZones(ptrDrag.data.playerKey);
             }
             if (ptrDrag.ghost) moveGhost(ptrDrag.ghost, e.clientX, e.clientY);
-            showPointerSplit(e.clientX, e.clientY);
+            markSplitHover(e.clientX, e.clientY);
             if (e.cancelable) e.preventDefault();                  // no scroll/selection mid-drag
         }, true);
 
