@@ -28,7 +28,7 @@
   <!-- Deck Builder new layout: on for everyone unless someone switched back to the classic one
        (decided before first paint so there is no flash). ?deckv2=0 / ?deckv2=1 switch it. -->
   <script>(function(){var on=false;try{var p=new URLSearchParams(location.search).get("deckv2");if(p==="1"||p==="0"){if(p==="1")localStorage.setItem("cc_deck_layout","v2");else localStorage.removeItem("cc_deck_layout");var u=new URL(location.href);u.searchParams.delete("deckv2");history.replaceState(null,"",u.pathname+u.search+u.hash);}on=localStorage.getItem("cc_deck_layout")==="v2";}catch(e){}if(on)document.documentElement.classList.add("deck-v2");})();</script>
-  <link rel="stylesheet" href="styles.css?v=fav-7">
+  <link rel="stylesheet" href="styles.css?v=fav-8">
   <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-8">
   <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-6">
   <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-2">
@@ -130,7 +130,7 @@
           <section class="home-section" aria-labelledby="homeNewTitle">
             <h2 class="home-section-title" id="homeNewTitle">What's new</h2>
             <ul class="home-news">
-              <li><span class="home-news-badge">NEW</span><div><strong>Bigger cards, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
+              <li><span class="home-news-badge">NEW</span><div><strong>Bigger cards, snugger deck, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). Your deck's cards sit closer together, so more fit in a row, and the leader slot stays beside them. On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
               <li><span class="home-news-badge">NEW</span><div><strong>Folders in the deck picker, Trash → Field</strong><span>Multiplayer's Pick a deck: a New folder tile at the end, Hide/Show on each folder, and drag a deck onto a folder's name to file it. On the board, a card in your trash can go straight to the field: Send to → Field → Stage or Character slot.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Classic Deck Builder is back</strong><span>The original layout returns, tidied up: no "Main deck has N cards" bar pushing the deck down, clearer tabs, and a slimmer bar above the deck (the leader reminder sits inside it) so your cards get more room. On the board, cards in the deck and trash viewer get small Send to / Reveal / Give tabs under them instead of buttons covering the card.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Only add cards to your own collections</strong><span>Once a collection has an owner, only the owner and its editors can add cards to it. The Card Importer now lists just the collections you can add to and asks you to pick one. Collections nobody owns stay open.</span></div></li>
@@ -1360,14 +1360,14 @@
     </form>
   </dialog>
 
-  <script src="js/version.js?v=299"></script>
+  <script src="js/version.js?v=300"></script>
   <script src="js/rotate-prompt.js"></script>
   <script src="js/auth-ui.js?v=267"></script>
   <script src="js/boardBackground.js?v=2"></script>
   <script src="js/cards/cardCollections.js?v=draft-1"></script>
   <script src="js/cards/decks.js?v=creation-13"></script>
   <script src="js/manual-play.js?v=manual-28"></script>
-  <script src="app.js?v=creation-167"></script>
+  <script src="app.js?v=creation-168"></script>
   <script src="js/deck-v2.js?v=deckv2-12"></script>
   <script>
     // Home-page Turn Automation settings. Persists to localStorage under the

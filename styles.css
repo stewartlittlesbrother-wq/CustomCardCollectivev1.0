@@ -7915,11 +7915,34 @@ html:not(.deck-v2) .deck-table { grid-template-rows: auto auto minmax(0, 1fr); }
 .builder-window.cards-big .collection-panel .card-grid {
   grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)) !important;
 }
-html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-list {
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
-}
 html:not(.deck-v2) .builder-window.cards-big .deck-table .mini-card-art { width: 116px !important; }
 html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-row .qty { left: 98px !important; }
 html:not(.deck-v2) .builder-window.cards-big .deck-table .leader-slot { min-width: 136px !important; }
-/* ...and the deck list leaves room for it, so it stays beside the leader. */
-html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-list { width: calc(100% - 166px) !important; }
+
+
+/* v300: snug deck (classic layout).
+   - The leader slot(s) and the deck list sit in one flexible row, so they stay
+     side by side whatever the leader box's width (the empty "Leader slot" box was
+     wider than the space kept for it, so "Add up to 50..." dropped below it).
+     On a narrow screen the list still wraps under the leader.
+   - Cards go in fixed columns as wide as a card (picture + its stacked-copies
+     edge: 82 + 18px, or 116 + 18px with Bigger cards) with a 6px gap, instead of
+     stretched columns 28px apart - about two more cards per row. */
+html:not(.deck-v2) .deck-table .deck-board-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+}
+html:not(.deck-v2) .deck-table .deck-board-scroll > .leader-slot { flex: none; margin: 0; }
+html:not(.deck-v2) .deck-table .deck-board-scroll > .deck-list {
+  flex: 1 1 320px;
+  width: auto !important;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, 100px) !important;
+  column-gap: 6px !important;
+  row-gap: 10px !important;
+}
+html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-board-scroll > .deck-list {
+  grid-template-columns: repeat(auto-fill, 134px) !important;
+}

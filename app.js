@@ -8108,8 +8108,10 @@ function updateDeckTableHeight() {
   // "Bigger cards" (classic layout): wider columns, taller rows.
   const bigCards = !document.documentElement.classList.contains("deck-v2")
     && !!document.querySelector(".builder-window.cards-big");
-  const minColumnWidth = bigCards ? 140 : 98;
-  const columnGap = 28;
+  // Classic layout: fixed card-wide columns 6px apart (v300).
+  const classicLayout = !document.documentElement.classList.contains("deck-v2");
+  const minColumnWidth = bigCards ? 134 : classicLayout ? 100 : 98;
+  const columnGap = classicLayout ? 6 : 28;
   const columns = Math.max(1, Math.floor((deckListWidth + columnGap) / (minColumnWidth + columnGap)));
   const mainRows = entries ? Math.ceil(entries / columns) : 1;
   // Open a bit taller than a single cramped row - enough to show one full row
