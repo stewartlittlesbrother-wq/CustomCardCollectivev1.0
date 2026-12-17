@@ -1367,7 +1367,7 @@ function placeCharacterCard(player, card) {
 
 // The character area is full: pick one of your characters to trash so the new
 // card can take its place, as in the real game. Cancel leaves everything as it was.
-function chooseCharacterToReplace(player, newCard, onChosen) {
+function chooseCharacterToReplace(player, newCard, onChosen, cancelLabel = "Cancel — keep it in hand") {
     document.getElementById("replaceCharacterPicker")?.remove();
 
     const overlay = document.createElement("div");
@@ -1410,13 +1410,66 @@ function chooseCharacterToReplace(player, newCard, onChosen) {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "confirm-no";
-    cancel.textContent = "Cancel — keep it in hand";
+    cancel.textContent = cancelLabel;
     cancel.addEventListener("click", () => overlay.remove());
     row.appendChild(cancel);
     panel.appendChild(row);
 
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
+}
+
+// From a pile (the trash) straight onto the field (v297). Stage: any stage
+// already there goes to the trash. Character slot: the first free slot, or -
+// when they're all full - pick a character to trash and take its slot.
+function playFromPileToField(player, pileKey, card, zone, after) {
+    const pile = player && player[pileKey];
+    if (!Array.isArray(pile) || !pile.includes(card)) return;
+    const takeOut = () => {
+        const index = pile.indexOf(card);
+        if (index === -1) return false;
+        pile.splice(index, 1);
+        card.state = "active";
+        if (card.attachedDon) card.attachedDon = 0;
+        return true;
+    };
+    const finish = (where) => {
+        addGameLog(`${player.name} played ${card.name || "a card"} from the ${pileKey} to the ${where}.`, [{ name: card.name, image: card.image }]);
+        renderCharacters();
+        renderStages();
+        renderTrash();
+        after?.();
+        window.scheduleOnlineBoardSync?.();
+        playCardSound();
+    };
+
+    if (zone === "stage") {
+        const old = player.stage;
+        if (!takeOut()) return;
+        placeCardOnStage(player, card);   // the old stage goes to the trash
+        if (old && old !== card) addGameLog(`${player.name}'s ${old.name || "stage"} went to the trash.`);
+        finish("stage");
+        return;
+    }
+
+    if (hasFreeCharacterSlot(player)) {
+        if (!takeOut()) return;
+        placeCharacterCard(player, card);
+        finish("character area");
+        return;
+    }
+    chooseCharacterToReplace(player, card, (slot) => {
+        if (!pile.includes(card)) return;
+        const old = player.characters[slot];
+        if (!takeOut()) return;
+        if (old) {
+            detachDonToRested(player, old);
+            (player.trash = player.trash || []).push(old);
+            addGameLog(`${player.name} trashed ${old.name || "a character"} to make room.`);
+        }
+        player.characters[slot] = card;
+        finish("character area");
+    }, "Cancel — leave it in the trash");
 }
 
 function playCardFromHand(player, card) {
@@ -7542,10 +7595,28 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             sendList.appendChild(botBtn);
             if (pileKey !== "trash") sendList.appendChild(tBtn);
             sendList.appendChild(topBtn);
+
+            // Trash only: "Field" -> Stage / Character slot (v297).
+            let fieldOpts = null;
+            if (pileKey === "trash") {
+                const fieldBtn = mkSmBtn("\u2694 Field \u25B8", "#2E7D32");
+                fieldOpts = document.createElement("div");
+                fieldOpts.style.cssText = "display:none;flex-direction:column;gap:2px;padding-left:12px;";
+                const stageBtn = mkSmBtn("Stage", "#43A047");
+                const charBtn = mkSmBtn("Character slot", "#43A047");
+                fieldOpts.append(stageBtn, charBtn);
+                const showField = (open) => { fieldOpts.style.display = open ? "flex" : "none"; };
+                fieldBtn.addEventListener("mouseenter", () => showField(true));
+                fieldBtn.onclick = (e) => { e.stopPropagation(); showField(fieldOpts.style.display !== "flex"); };
+                const afterMove = () => { renderPileSource(); buildGrid(); };
+                stageBtn.onclick = (e) => { e.stopPropagation(); playFromPileToField(player, pileKey, card, "stage", afterMove); };
+                charBtn.onclick = (e) => { e.stopPropagation(); playFromPileToField(player, pileKey, card, "character", afterMove); };
+                sendList.append(fieldBtn, fieldOpts);
+            }
             sendWrap.appendChild(sendTab);
             sendWrap.appendChild(sendList);
             const openSend = () => { sendList.style.display = "flex"; };
-            const closeSend = () => { sendList.style.display = "none"; };
+            const closeSend = () => { sendList.style.display = "none"; if (fieldOpts) fieldOpts.style.display = "none"; };
             sendWrap.addEventListener("mouseenter", openSend);
             sendWrap.addEventListener("mouseleave", closeSend);
             sendTab.onclick = (e) => { e.stopPropagation(); if (sendList.style.display === "flex") closeSend(); else openSend(); };

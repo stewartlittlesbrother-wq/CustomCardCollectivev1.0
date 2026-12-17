@@ -218,3 +218,18 @@ html.touch-device #multiplayerView.view.active { overflow: visible; }
   #multiplayerView .mpx-spinner, #multiplayerView .mpx-quick-live .mpx-dot { animation: none; }
 }
 #multiplayerView .mpx-profile-link { font-size: .78rem; font-weight: 700; vertical-align: middle; margin-left: 6px; }
+
+/* Deck folders in the deck picker (v297): Hide/Show, drop targets, New folder tile */
+.mpx-folder-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px; border: 1px dashed transparent; border-radius: 8px; }
+.mpx-folder-head i { font-style: normal; font-weight: 700; color: #62766b; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+#multiplayerView .mpx-folder-toggle { background: transparent; border: 1px solid #2c3a33; color: #bfe9d3; border-radius: 6px; padding: 3px 12px; font: inherit; font-size: .72rem; font-weight: 800; letter-spacing: 0; text-transform: none; cursor: pointer; min-height: 0; width: auto; box-shadow: none; }
+#multiplayerView .mpx-folder-toggle:hover { border-color: var(--mpx-accent-hi); filter: none; transform: none; }
+.mpx-dragging .mpx-folder-head { border-color: #2f5b47; }
+.mpx-folder-head.drop-over { border-color: var(--mpx-accent-hi); background: rgba(77, 255, 158, .08); }
+.mpx-folder-empty { grid-column: 1 / -1; color: #62766b; font-size: .8rem; padding: 0 8px 4px; }
+#multiplayerView .mpx-deck.mpx-newfolder { border-style: dashed; background: transparent; }
+#multiplayerView .mpx-deck.mpx-newfolder:hover { border-color: var(--mpx-accent-hi); }
+.mpx-newfolder-art { display: grid; place-items: center; align-content: center; gap: 2px; background: rgba(255, 255, 255, .02); border: 1px dashed #2c3a33; }
+.mpx-newfolder-art span { font-size: 2.2rem; line-height: 1; }
+.mpx-newfolder-art b { font-size: 1.6rem; line-height: 1; color: var(--mpx-accent-hi); }
+.mpx-newfolder small { color: #62766b; }

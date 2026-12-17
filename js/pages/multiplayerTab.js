@@ -538,9 +538,13 @@ async function refreshRecord() {
     renderWhoami();
 }
 
+let draggingDeck = null;      // name of the deck being dragged onto a folder
+let createBodyPending = false;
+
 function renderCreateBody() {
     const body = root && $("#mpxCreateBody", root);
     if (!body) return;
+    if (draggingDeck) { createBodyPending = true; return; }
     root.querySelectorAll(".mpx-seg [data-mode]").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.mode === createMode));
     });
@@ -594,20 +598,109 @@ function renderCreateBody() {
             renderCreateBody();
         });
     });
+    wireFolderControls(body);
     wireBuilderLinks(body);
     wireDonSelects(body);
     paintLazy(body);
+}
+
+// "New folder" tile, Hide/Show on each folder, and dragging a deck onto a
+// folder's name to put it there (onto "No folder" to take it out).
+function wireFolderControls(body) {
+    const folders = () => (typeof window.getDeckFolders === "function" ? window.getDeckFolders() : null);
+    const redraw = () => setTimeout(renderCreateBody, 0);
+
+    const newTile = body.querySelector("[data-new-folder]");
+    if (newTile) newTile.addEventListener("click", () => {
+        if (typeof window.createDeckFolder !== "function") return;
+        if (window.createDeckFolder()) redraw();
+    });
+
+    body.querySelectorAll("[data-folder-toggle]").forEach((button) => {
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const data = folders();
+            if (!data) return;
+            const id = button.dataset.folderToggle;
+            const hidden = new Set(data.hidden || []);
+            if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+            window.saveDeckFolders({ ...data, hidden: [...hidden] });
+            redraw();
+        });
+    });
+
+    const endDrag = () => {
+        draggingDeck = null;
+        body.classList.remove("mpx-dragging");
+        body.querySelectorAll(".drop-over").forEach((node) => node.classList.remove("drop-over"));
+        if (createBodyPending) { createBodyPending = false; redraw(); }
+    };
+    body.querySelectorAll("[data-deck]").forEach((tile) => {
+        tile.draggable = true;
+        tile.addEventListener("dragstart", (event) => {
+            const deck = findDeck(tile.dataset.deck);
+            if (!deck) { event.preventDefault(); return; }
+            draggingDeck = deck.name;
+            event.dataTransfer.effectAllowed = "move";
+            try { event.dataTransfer.setData("text/plain", deck.name); } catch (e) { /* ignore */ }
+            body.classList.add("mpx-dragging");
+        });
+        tile.addEventListener("dragend", endDrag);
+    });
+    body.querySelectorAll("[data-folder-drop]").forEach((head) => {
+        head.addEventListener("dragover", (event) => {
+            if (!draggingDeck) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            head.classList.add("drop-over");
+        });
+        head.addEventListener("dragleave", () => head.classList.remove("drop-over"));
+        head.addEventListener("drop", (event) => {
+            if (!draggingDeck) return;
+            event.preventDefault();
+            const name = draggingDeck;
+            const data = folders();
+            if (data) {
+                const id = head.dataset.folderDrop;
+                if (id === "none") delete data.assign[name]; else data.assign[name] = id;
+                data.hidden = (data.hidden || []).filter((entry) => entry !== id);   // show where it went
+                window.saveDeckFolders(data);
+            }
+            createBodyPending = true;
+            endDrag();
+        });
+    });
 }
 
 // The deck tiles, under a heading per folder when the player has folders
 // (decks.js groupDecksByFolder; the order inside stays sortSavedDecks').
 function decksByFolderHtml(decks) {
     const groups = typeof window.groupDecksByFolder === "function"
-        ? window.groupDecksByFolder(decks, (deck) => deck.name)
+        ? window.groupDecksByFolder(decks, (deck) => deck.name, { keepEmpty: true })
         : [{ folder: null, items: decks }];
-    if (!groups.some((group) => group.folder)) return decks.map(tileHtml).join("");
-    return groups.map((group) => `<div class="mpx-folder-head">${group.folder ? `📁 ${esc(group.folder.name)}` : "No folder"}</div>`
-        + group.items.map(tileHtml).join("")).join("");
+    // Last tile: not a deck - makes a folder.
+    const newFolderTile = typeof window.createDeckFolder === "function"
+        ? `<button type="button" class="mpx-deck mpx-newfolder" data-new-folder title="Make a folder to group your decks">
+            <div class="mpx-art mpx-newfolder-art"><span>📁</span><b>+</b></div>
+            <b>New folder</b>
+            <small>Drag decks onto a folder's name</small>
+          </button>`
+        : "";
+    if (!groups.some((group) => group.folder)) return decks.map(tileHtml).join("") + newFolderTile;
+    const hidden = new Set((typeof window.getDeckFolders === "function" && window.getDeckFolders().hidden) || []);
+    return groups.map((group) => {
+        const id = group.folder ? group.folder.id : "none";
+        const closed = hidden.has(id);
+        const count = group.items.length;
+        const head = `<div class="mpx-folder-head" data-folder-drop="${esc(id)}">
+            <span>${group.folder ? `📁 ${esc(group.folder.name)}` : "No folder"} <i>${count} deck${count === 1 ? "" : "s"}</i></span>
+            <button type="button" class="mpx-folder-toggle" data-folder-toggle="${esc(id)}" aria-expanded="${!closed}">${closed ? "Show" : "Hide"}</button>
+          </div>`;
+        const tiles = closed ? ""
+            : count ? group.items.map(tileHtml).join("")
+            : `<div class="mpx-folder-empty">Empty - drag a deck onto this folder's name to put it here.</div>`;
+        return head + tiles;
+    }).join("") + newFolderTile;
 }
 
 function tileHtml(deck) {

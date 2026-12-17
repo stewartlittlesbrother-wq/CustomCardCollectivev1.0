@@ -183,13 +183,16 @@ function getDeckFolders() {
         const ids = new Set(folders.map(folder => folder.id));
         const assign = {};
         Object.entries(data.assign || {}).forEach(([name, id]) => { if (ids.has(id)) assign[name] = id; });
-        return { folders, assign };
-    } catch { return { folders: [], assign: {} }; }
+        // Folders closed with "Hide" in the Multiplayer deck picker ("none" = the
+        // decks in no folder).
+        const hidden = (Array.isArray(data.hidden) ? data.hidden : []).filter(id => id === "none" || ids.has(id));
+        return { folders, assign, hidden };
+    } catch { return { folders: [], assign: {}, hidden: [] }; }
 }
 
 function saveDeckFolders(data) {
     try {
-        localStorage.setItem(DECK_FOLDERS_KEY, JSON.stringify({ folders: data.folders || [], assign: data.assign || {} }));
+        localStorage.setItem(DECK_FOLDERS_KEY, JSON.stringify({ folders: data.folders || [], assign: data.assign || {}, hidden: data.hidden || [] }));
     } catch {}
     window.ccSyncPush && window.ccSyncPush(DECK_FOLDERS_KEY);
 }
