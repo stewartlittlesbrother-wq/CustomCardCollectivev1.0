@@ -6483,7 +6483,7 @@ function deckImageFailed(err, verb) {
   if (/taint|security|insecure/i.test(String(err && err.message))) {
     toast("Blocked: some card art is hotlinked from another site and can't be captured into an image.");
   } else if (err && err.name === "NotAllowedError") {
-    toast("Your browser didn't allow copying the image — use Export List → Export as PNG instead.");
+    toast("Your browser didn't allow copying the image — use Export/Import → Export as PNG instead.");
   } else {
     toast(`Deck image ${verb} failed — see console for details.`);
   }
@@ -6522,7 +6522,7 @@ function copyDeckImage() {
   const source = deckImageSource();
   if (!source) return;
   if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined") {
-    toast("This browser can't copy images — use Export List → Export as PNG instead.");
+    toast("This browser can't copy images — use Export/Import → Export as PNG instead.");
     return;
   }
   const done = busyButton(el.copyDeckImage, "Copying…");

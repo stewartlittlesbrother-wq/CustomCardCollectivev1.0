@@ -8055,3 +8055,6 @@ html:not(.deck-v2) .deck-toolbar .deck-tools .deck-menu button:focus-visible { b
 .saved-folder-toggle:hover strong { text-decoration: underline; }
 .saved-folder-caret { display: inline-block; width: 1em; color: var(--muted, #9aa4b1); font-size: .9rem; }
 .saved-folder-head.folded { opacity: .85; }
+
+/* v302: the Export/Import menu groups the picture and the TXT list choices. */
+.deck-tools .deck-menu .deck-menu-sep { height: 1px; margin: 3px 4px; background: #3a4048; }

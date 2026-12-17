@@ -28,7 +28,7 @@
   <!-- Deck Builder new layout: on for everyone unless someone switched back to the classic one
        (decided before first paint so there is no flash). ?deckv2=0 / ?deckv2=1 switch it. -->
   <script>(function(){var on=false;try{var p=new URLSearchParams(location.search).get("deckv2");if(p==="1"||p==="0"){if(p==="1")localStorage.setItem("cc_deck_layout","v2");else localStorage.removeItem("cc_deck_layout");var u=new URL(location.href);u.searchParams.delete("deckv2");history.replaceState(null,"",u.pathname+u.search+u.hash);}on=localStorage.getItem("cc_deck_layout")==="v2";}catch(e){}if(on)document.documentElement.classList.add("deck-v2");})();</script>
-  <link rel="stylesheet" href="styles.css?v=fav-9">
+  <link rel="stylesheet" href="styles.css?v=fav-10">
   <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-8">
   <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-6">
   <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-2">
@@ -131,7 +131,7 @@
             <h2 class="home-section-title" id="homeNewTitle">What's new</h2>
             <ul class="home-news">
               <li><span class="home-news-badge">NEW</span><div><strong>Board clean-up, highlights stay on their card</strong><span>The board's Tools sidebar fits without scrolling (Counter and Restand All are gone) and the side piles and token zone sit right next to the board. A highlighted card keeps its highlight wherever it goes, and highlights clear at the end of every turn. The TOP / BOTTOM markers are back when you drag onto a Deck or Life, the trash viewer has a Bottom deck tab under each card, and Look at top cards can send a card straight to the field.</span></div></li>
-              <li><span class="home-news-badge">NEW</span><div><strong>Deck Builder: pick several colours, Most used cards</strong><span>Click more than one colour on the wheel to see all of them at once (great for two-colour and rainbow leaders); the Set filter is gone. The bar above the deck has Import TXT List / Export TXT List side by side, one Export List button for the picture (PNG or copy to clipboard), and Test hand, Most used cards and a cost Curve back from the newer layout. Saved Decks folders fold up, and the cards no longer cover the buttons above them.</span></div></li>
+              <li><span class="home-news-badge">NEW</span><div><strong>Deck Builder: pick several colours, Most used cards</strong><span>Click more than one colour on the wheel to see all of them at once (great for two-colour and rainbow leaders); the Set filter is gone. The bar above the deck has one Export/Import button (picture as PNG or copied to the clipboard, Import TXT List, Export TXT List), and Test hand, Most used cards and a cost Curve back from the newer layout. Saved Decks folders fold up, and the cards no longer cover the buttons above them.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Bigger cards, snugger deck, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). Your deck's cards sit closer together, so more fit in a row, and the leader slot stays beside them. On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Folders in the deck picker, Trash → Field</strong><span>Multiplayer's Pick a deck: a New folder tile at the end, Hide/Show on each folder, and drag a deck onto a folder's name to file it. On the board, a card in your trash can go straight to the field: Send to → Field → Stage or Character slot.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Delete cards by card number</strong><span>Owners can clear a whole set out of their collection: Edit collection → Delete cards by card number, type the start of the numbers (like NTDO) and it finds every match, whatever the numbers after it.</span></div></li>
@@ -418,14 +418,15 @@
                 <div id="deckWarnings" class="warnings"></div>
                 <div class="deck-tools">
                   <button class="red-button" type="button" id="saveDeckMini">Save</button>
-                  <button class="ghost" type="button" id="importDeck">Import TXT List</button>
-                  <button class="ghost" type="button" id="exportDeck">Export TXT List</button>
-                  <!-- One button for the deck picture: hover (or click) for the two choices. -->
+                  <!-- One button for getting a deck in and out: hover (or click) for the choices (v302). -->
                   <div class="deck-menu-wrap">
-                    <button class="ghost deck-menu-btn" type="button" id="exportListBtn" aria-haspopup="true" aria-expanded="false">Export List ▾</button>
+                    <button class="ghost deck-menu-btn" type="button" id="exportListBtn" aria-haspopup="true" aria-expanded="false">Export/Import ▾</button>
                     <div class="deck-menu" role="menu">
                       <button type="button" role="menuitem" id="exportDeckImage">Export as PNG</button>
                       <button type="button" role="menuitem" id="copyDeckImage">Copy Image to Clipboard</button>
+                      <div class="deck-menu-sep" role="separator"></div>
+                      <button type="button" role="menuitem" id="importDeck">Import TXT List</button>
+                      <button type="button" role="menuitem" id="exportDeck">Export TXT List</button>
                     </div>
                   </div>
                   <button class="ghost" type="button" id="printDeck">🖨️ Print</button>
@@ -1371,14 +1372,14 @@
     </form>
   </dialog>
 
-  <script src="js/version.js?v=301"></script>
+  <script src="js/version.js?v=302"></script>
   <script src="js/rotate-prompt.js"></script>
   <script src="js/auth-ui.js?v=267"></script>
   <script src="js/boardBackground.js?v=2"></script>
   <script src="js/cards/cardCollections.js?v=draft-1"></script>
   <script src="js/cards/decks.js?v=creation-13"></script>
   <script src="js/manual-play.js?v=manual-28"></script>
-  <script src="app.js?v=creation-169"></script>
+  <script src="app.js?v=creation-170"></script>
   <script src="js/deck-v2.js?v=deckv2-13"></script>
   <script>
     // Home-page Turn Automation settings. Persists to localStorage under the
