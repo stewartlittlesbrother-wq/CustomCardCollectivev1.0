@@ -7908,3 +7908,18 @@ html:not(.deck-v2) .deck-toolbar .deck-tools button {
 }
 /* Tabs, bar, deck: the warning row is gone, so the deck takes the stretchy row. */
 html:not(.deck-v2) .deck-table { grid-template-rows: auto auto minmax(0, 1fr); }
+
+/* v299: "Bigger cards" enlarges every card in the Deck Builder - the search
+   grid (~97px -> ~140px) and, in the classic layout, your deck and leader
+   (82px -> 116px). Later + more specific than the older 100px rules above. */
+.builder-window.cards-big .collection-panel .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)) !important;
+}
+html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-list {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
+}
+html:not(.deck-v2) .builder-window.cards-big .deck-table .mini-card-art { width: 116px !important; }
+html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-row .qty { left: 98px !important; }
+html:not(.deck-v2) .builder-window.cards-big .deck-table .leader-slot { min-width: 136px !important; }
+/* ...and the deck list leaves room for it, so it stays beside the leader. */
+html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-list { width: calc(100% - 166px) !important; }

@@ -7613,12 +7613,21 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
                 charBtn.onclick = (e) => { e.stopPropagation(); playFromPileToField(player, pileKey, card, "character", afterMove); };
                 sendList.append(fieldBtn, fieldOpts);
             }
+            // Invisible strip over the 2px gap between the list and the tab:
+            // crossing that gap counted as leaving, so the list closed unless you
+            // moved very fast (v299).
+            const sendBridge = document.createElement("div");
+            sendBridge.style.cssText = "position:absolute;left:-4px;right:-4px;top:100%;height:8px;";
+            sendList.appendChild(sendBridge);
             sendWrap.appendChild(sendTab);
             sendWrap.appendChild(sendList);
-            const openSend = () => { sendList.style.display = "flex"; };
-            const closeSend = () => { sendList.style.display = "none"; if (fieldOpts) fieldOpts.style.display = "none"; };
+            let sendTimer = null;
+            const openSend = () => { clearTimeout(sendTimer); sendList.style.display = "flex"; };
+            const closeSend = () => { clearTimeout(sendTimer); sendList.style.display = "none"; if (fieldOpts) fieldOpts.style.display = "none"; };
             sendWrap.addEventListener("mouseenter", openSend);
-            sendWrap.addEventListener("mouseleave", closeSend);
+            // Leaving it only closes after a moment, so a wobble or a diagonal move
+            // on the way to an option doesn't shut the list.
+            sendWrap.addEventListener("mouseleave", () => { clearTimeout(sendTimer); sendTimer = setTimeout(closeSend, 450); });
             sendTab.onclick = (e) => { e.stopPropagation(); if (sendList.style.display === "flex") closeSend(); else openSend(); };
 
             const revealTab = mkTab("Reveal", "#009688");
@@ -7646,8 +7655,15 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
                 hoverPanel.appendChild(giveBtn);
             }
 
-            frame.addEventListener("mouseenter", () => { if (dragSrcIndex === null) showPanel(); });
-            frame.addEventListener("mouseleave", () => { if (touch) closeSend(); else hidePanel(); });
+            // Same grace period for the whole card: overshooting its edge for a
+            // moment while choosing doesn't hide the tabs and list.
+            let panelTimer = null;
+            frame.addEventListener("mouseenter", () => { clearTimeout(panelTimer); if (dragSrcIndex === null) showPanel(); });
+            frame.addEventListener("mouseleave", () => {
+                clearTimeout(panelTimer);
+                if (touch) { closeSend(); return; }
+                panelTimer = setTimeout(() => { if (!frame.matches(":hover")) hidePanel(); }, 300);
+            });
 
             // Touch has no hover: the tabs stay visible under every card, and tapping
             // "Send to" opens its list (tapping a different card's list closes this one).

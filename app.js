@@ -8105,7 +8105,10 @@ function updateDeckTableHeight() {
 
   const entries = deckEntries().length;
   const deckListWidth = Math.max(1, deckList.getBoundingClientRect().width);
-  const minColumnWidth = 98;
+  // "Bigger cards" (classic layout): wider columns, taller rows.
+  const bigCards = !document.documentElement.classList.contains("deck-v2")
+    && !!document.querySelector(".builder-window.cards-big");
+  const minColumnWidth = bigCards ? 140 : 98;
   const columnGap = 28;
   const columns = Math.max(1, Math.floor((deckListWidth + columnGap) / (minColumnWidth + columnGap)));
   const mainRows = entries ? Math.ceil(entries / columns) : 1;
@@ -8116,7 +8119,7 @@ function updateDeckTableHeight() {
   const MIN_VISIBLE_ROWS = 1.5;
   const visualRows = Math.max(mainRows, MIN_VISIBLE_ROWS);
 
-  const cardRowHeight = 148;
+  const cardRowHeight = bigCards ? 162 : 148;
   const rowGap = 12;
   const boardPadding = 28;
   const deckChrome = 88;
@@ -10741,7 +10744,7 @@ function bindEvents() {
     renderAll();
   });
 
-  // Drag the bar at the top of the deck area to resize it; the "Lock deck size"
+  // Drag the bar at the top of the deck area to resize it; the "Lock deck height"
   // switch keeps that size (otherwise the automatic per-width layout is used).
   // Both the height and the locked flag are remembered per device.
   (function setupDeckResizer() {
@@ -10830,9 +10833,9 @@ function bindEvents() {
     resizer.addEventListener("touchstart", onDown, { passive: false });
   })();
 
-  // "Bigger cards" switch: enlarge every card in the collection grid. Toggles a
-  // class on the builder window (the CSS widens the grid columns) and remembers
-  // the choice per device.
+  // "Bigger cards" switch: enlarge every card in the Deck Builder - the search
+  // grid and the deck (leader too). Toggles a class on the builder window (the
+  // CSS widens the columns) and remembers the choice per device.
   (function setupBiggerCards() {
     const win = document.querySelector(".builder-window");
     const box = document.getElementById("biggerCardsToggle");
@@ -10849,6 +10852,7 @@ function bindEvents() {
       big = box.checked;
       apply();
       try { localStorage.setItem(KEY, big ? "1" : "0"); } catch (e) {}
+      queueDeckTableResize();   // bigger deck cards need a taller deck area
     });
   })();
 
