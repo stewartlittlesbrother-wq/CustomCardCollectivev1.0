@@ -7376,11 +7376,11 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
     toolbar.appendChild(hint);
 
     const cardGrid = document.createElement("div");
-    cardGrid.style.cssText = "overflow-y:auto;flex:1;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;align-content:start;";
+    cardGrid.style.cssText = "overflow-y:auto;flex:1;padding:10px 10px 4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:6px;align-content:start;";
 
     // Ghost placeholder — the visible "gap" that moves as you drag
     const ghost = document.createElement("div");
-    ghost.style.cssText = "border-radius:4px;border:2px dashed #FFD700;background:rgba(255,215,0,0.10);aspect-ratio:5/7;box-sizing:border-box;display:none;pointer-events:none;";
+    ghost.style.cssText = "border-radius:4px;border:2px dashed #FFD700;background:rgba(255,215,0,0.10);aspect-ratio:5/7;box-sizing:border-box;display:none;pointer-events:none;margin-bottom:20px;";
 
     let dragSrcIndex = null;   // display index of card being dragged
     let dragSrcFrame = null;   // the actual source frame element (tracked by reference so it
@@ -7455,7 +7455,7 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             frame.draggable = true;
             frame._card = card;
             frame._di   = displayIndex;
-            frame.style.cssText = "position:relative;cursor:grab;border-radius:4px;overflow:hidden;border:1px solid #555;user-select:none;";
+            frame.style.cssText = "position:relative;cursor:grab;user-select:none;padding-bottom:20px;";
             frameRefs.push(frame);
 
             // Position number badge
@@ -7466,26 +7466,39 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             const img = document.createElement("img");
             img.src = card.faceUp ? cardArtSrc(card) : cardBackImage;
             img.alt = card.faceUp && card.name ? card.name : "Card";
-            img.style.cssText = "width:100%;display:block;aspect-ratio:5/7;object-fit:cover;";
+            img.style.cssText = "width:100%;display:block;aspect-ratio:5/7;object-fit:cover;border:1px solid #555;border-radius:4px;box-sizing:border-box;";
             img.draggable = false;
+            // Clicking the picture turns it face up / face down (the old blue
+            // Reveal/Hide button). A drag never fires a click, so reordering is safe.
+            img.style.cursor = "pointer";
+            img.title = "Click to turn face up / face down";
+            img.addEventListener("click", (e) => { e.stopPropagation(); card.faceUp = !card.faceUp; buildGrid(); });
 
             // Hover action overlay. `pointer-events:none` while hidden is CRUCIAL:
             // an opacity:0 panel still captures clicks, so its invisible buttons
             // (the "-> Hand" one sits dead centre) were swallowing taps on the card
             // - on touch, tapping a card to look at it silently sent it to hand.
+            // Tabs under the card (v296): Send to (hover for Hand / Bottom deck /
+            // Trash / Top deck), Reveal, Give. They sit below the picture, so the
+            // card stays visible; only the Send to list covers it while choosing.
+            const touch = document.documentElement.classList.contains("touch-device");
             const hoverPanel = document.createElement("div");
-            hoverPanel.style.cssText = "position:absolute;inset:0;background:rgba(0,0,0,0.72);display:flex;flex-direction:column;gap:3px;align-items:stretch;justify-content:center;opacity:0;pointer-events:none;transition:opacity .13s;z-index:3;padding:5px;box-sizing:border-box;";
+            hoverPanel.style.cssText = "position:absolute;left:0;right:0;bottom:0;height:18px;display:flex;gap:2px;opacity:0;pointer-events:none;transition:opacity .13s;z-index:3;";
             const showPanel = () => { hoverPanel.style.opacity = "1"; hoverPanel.style.pointerEvents = "auto"; };
-            const hidePanel = () => { hoverPanel.style.opacity = "0"; hoverPanel.style.pointerEvents = "none"; };
+            const hidePanel = () => { hoverPanel.style.opacity = "0"; hoverPanel.style.pointerEvents = "none"; sendList.style.display = "none"; };
 
             function mkSmBtn(text, bg) {
                 const b = document.createElement("button");
                 b.textContent = text;
-                b.style.cssText = `width:100%;padding:3px 2px;font-size:9px;background:${bg};color:#fff;border:none;border-radius:2px;cursor:pointer;white-space:nowrap;`;
+                b.style.cssText = `width:100%;padding:3px 6px;font-size:10px;font-weight:700;background:${bg};color:#fff;border:none;border-radius:3px;cursor:pointer;white-space:nowrap;text-align:left;`;
                 return b;
             }
-            const rBtn   = mkSmBtn(card.faceUp ? "Hide" : "Reveal", "#2196F3");
-            rBtn.onclick = (e) => { e.stopPropagation(); card.faceUp = !card.faceUp; buildGrid(); };
+            function mkTab(text, bg) {
+                const b = document.createElement("button");
+                b.textContent = text;
+                b.style.cssText = `flex:1 0 auto;height:18px;padding:0 2px;font-size:9.5px;font-weight:800;background:${bg};color:#fff;border:1px solid rgba(255,255,255,.28);border-top:none;border-radius:0 0 5px 5px;cursor:pointer;white-space:nowrap;overflow:hidden;`;
+                return b;
+            }
 
             const hBtn   = mkSmBtn("\u2192 Hand", "#FF9800");
             hBtn.onclick = (e) => { e.stopPropagation(); const idx = player[pileKey].indexOf(card); if (idx===-1) return; player.hand.push(card); player[pileKey].splice(idx,1); window.renderHands?.(); renderPileSource(); buildGrid(); addGameLog(`Card moved to ${player.name}'s hand`); window.scheduleOnlineBoardSync?.(); };
@@ -7509,15 +7522,44 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             const revBtn = mkSmBtn("\uD83D\uDC41 Reveal", "#009688");
             revBtn.onclick = (e) => { e.stopPropagation(); window.revealCardToOpponent?.(card); };
 
-            hoverPanel.appendChild(rBtn);
-            hoverPanel.appendChild(revBtn);
-            hoverPanel.appendChild(hBtn);
-            hoverPanel.appendChild(botBtn);
-            hoverPanel.appendChild(tBtn);
+            const topBtn = mkSmBtn("\u2191 Top deck", "#673AB7");
+            topBtn.onclick = (e) => { e.stopPropagation(); const idx = player[pileKey].indexOf(card); if (idx===-1) return; player[pileKey].splice(idx,1); player.deck.push(card);
+                // Still on top of the deck, so a deck peek keeps showing it; moved in
+                // from another pile, it simply isn't part of that pile any more.
+                window.renderDecks?.(); renderPileSource(); buildGrid(); addGameLog(`Card moved to top of ${player.name}'s deck`); window.scheduleOnlineBoardSync?.(); };
+
+            // "Send to" tab + its list (Hand, Bottom deck, Trash, Top deck).
+            const sendWrap = document.createElement("div");
+            sendWrap.style.cssText = "position:relative;flex:1.3 0 auto;display:flex;";
+            const sendTab = mkTab("Send to", "#455a64");
+            sendTab.style.width = "100%";
+            const sendList = document.createElement("div");
+            sendList.style.cssText = "position:absolute;left:0;bottom:100%;margin-bottom:2px;min-width:100%;width:max-content;display:none;flex-direction:column;gap:2px;padding:3px;background:#111418;border:1px solid #4a5059;border-radius:5px;z-index:6;box-shadow:0 4px 12px rgba(0,0,0,.6);";
+            hBtn.textContent = "\u2192 Hand";
+            botBtn.textContent = "\u2193 Bottom deck";
+            tBtn.textContent = "\uD83D\uDDD1 Trash";
+            sendList.appendChild(hBtn);
+            sendList.appendChild(botBtn);
+            if (pileKey !== "trash") sendList.appendChild(tBtn);
+            sendList.appendChild(topBtn);
+            sendWrap.appendChild(sendTab);
+            sendWrap.appendChild(sendList);
+            const openSend = () => { sendList.style.display = "flex"; };
+            const closeSend = () => { sendList.style.display = "none"; };
+            sendWrap.addEventListener("mouseenter", openSend);
+            sendWrap.addEventListener("mouseleave", closeSend);
+            sendTab.onclick = (e) => { e.stopPropagation(); if (sendList.style.display === "flex") closeSend(); else openSend(); };
+
+            const revealTab = mkTab("Reveal", "#009688");
+            revealTab.title = "Show this card to your opponent (it goes in the game log)";
+            revealTab.onclick = revBtn.onclick;
+
+            hoverPanel.appendChild(sendWrap);
+            hoverPanel.appendChild(revealTab);
 
             // Give this card to the opponent (pick where it lands on their side).
             if (canGiveCards(player)) {
-                const giveBtn = mkSmBtn("\uD83C\uDF81 Give", "#5D4037");
+                const giveBtn = mkTab("Give", "#5D4037");
                 giveBtn.onclick = (e) => {
                     e.stopPropagation();
                     openGiveCardMenu(e.clientX, e.clientY, player, card, () => {
@@ -7534,17 +7576,15 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             }
 
             frame.addEventListener("mouseenter", () => { if (dragSrcIndex === null) showPanel(); });
-            frame.addEventListener("mouseleave", hidePanel);
+            frame.addEventListener("mouseleave", () => { if (touch) closeSend(); else hidePanel(); });
 
-            // Touch has no hover, so a TAP toggles the action panel (reveal / hand /
-            // bottom / trash). Buttons stopPropagation, so tapping one acts without
-            // re-toggling; tapping a different card closes any other open panel.
-            frame._hidePanel = hidePanel;
-            if (document.documentElement.classList.contains("touch-device")) {
-                frame.addEventListener("click", () => {
-                    const opening = hoverPanel.style.opacity !== "1";
+            // Touch has no hover: the tabs stay visible under every card, and tapping
+            // "Send to" opens its list (tapping a different card's list closes this one).
+            frame._hidePanel = closeSend;
+            if (touch) {
+                showPanel();
+                sendTab.addEventListener("click", () => {
                     frameRefs.forEach(f => { if (f !== frame && f._hidePanel) f._hidePanel(); });
-                    if (opening) showPanel(); else hidePanel();
                 });
             }
 

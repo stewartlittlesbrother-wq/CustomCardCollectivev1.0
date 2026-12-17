@@ -1,7 +1,7 @@
-// Deck Builder: new layout (opt-in).
+// Deck Builder: new layout (off; the classic layout is back as of v296).
 //
-// Classic layout: nothing here runs except one small "Try the new layout" button.
-// New layout (html.deck-v2, switched on with that button or ?deckv2=1): this file
+// Classic layout: nothing here runs.
+// New layout (html.deck-v2, switched on only with ?deckv2=1; ?deckv2=0 leaves it): this file
 // MOVES the existing Deck Builder controls into a slimmer arrangement - one filter
 // row on top, the card pool across the full width, the deck docked at the bottom -
 // and adds the menus and the deck check. It reuses the app's own elements, so every
@@ -11,7 +11,7 @@
 (function () {
     "use strict";
 
-    const FLAG = "cc_deck_v2";
+    const FLAG = "cc_deck_layout";
     const SIZE_KEY = "cc_deck_v2_size";
     const html = document.documentElement;
     const $ = (selector, root = document) => root.querySelector(selector);
@@ -19,7 +19,7 @@
     const cap1 = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
     function switchLayout(enable) {
-        try { localStorage.setItem(FLAG, enable ? "1" : "0"); } catch (e) { /* storage unavailable */ }
+        try { if (enable) localStorage.setItem(FLAG, "v2"); else localStorage.removeItem(FLAG); } catch (e) { /* storage unavailable */ }
         window.location.reload();
     }
 
@@ -30,19 +30,8 @@
         return node;
     }
 
-    // ── Classic layout: just offer the switch ───────────────────────────────
-    if (!html.classList.contains("deck-v2")) {
-        const tabs = $(".deck-tabs");
-        if (tabs) {
-            const button = make("button", "v2-try", "✨ Try the new layout");
-            button.type = "button";
-            button.id = "v2Try";
-            button.title = "A cleaner Deck Builder: filters in one row, the deck docked along the bottom. You can switch back at any time.";
-            button.addEventListener("click", () => switchLayout(true));
-            tabs.appendChild(button);
-        }
-        return;
-    }
+    // ── Classic layout: nothing to do (the user asked for no switch button) ──
+    if (!html.classList.contains("deck-v2")) return;
 
     if (typeof el === "undefined" || typeof state === "undefined") return;   // app.js didn't load
 

@@ -7814,3 +7814,51 @@ html.touch-device .collection-hide-btn { opacity: .9; }
 .saved-folder-empty { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
 .saved-deck-folder { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .8rem; }
 .saved-deck-folder select { flex: 1 1 auto; width: auto; min-height: 32px; padding: 4px 8px; }
+
+
+/* ── Classic Deck Builder tabs with visible edges (v296) ─────────────────────
+   The tabs are slanted with clip-path, which cuts off a normal border, so each
+   tab is painted in the outline colour and a 1px-smaller slanted shape (::before)
+   carries the fill. All four share the shape; the open tab stays silver. */
+html:not(.deck-v2) .deck-tabs {
+  gap: 5px;
+  padding: 6px 10px 0 !important;
+  border-bottom: 2px solid #b9b9b9;
+}
+html:not(.deck-v2) .deck-tabs > span,
+html:not(.deck-v2) .deck-tabs > button {
+  position: relative;
+  isolation: isolate;
+  min-width: 112px;
+  min-height: 27px;
+  padding: 5px 14px !important;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: #8a939e;
+  color: #eef1f3;
+  font-size: .78rem;
+  font-weight: 900;
+  text-shadow: 0 1px 1px #000;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+html:not(.deck-v2) .deck-tabs > *::before {
+  content: "";
+  position: absolute;
+  inset: 1px 1px 0 1px;
+  z-index: -1;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: linear-gradient(#4d5561, #2a3038);
+}
+html:not(.deck-v2) .deck-tabs > button:hover::before {
+  background: linear-gradient(#5d6673, #343b45);
+}
+html:not(.deck-v2) .deck-tabs > .active {
+  background: #ffffff;
+  color: #151515;
+  text-shadow: none;
+  cursor: default;
+}
+html:not(.deck-v2) .deck-tabs > .active::before {
+  background: linear-gradient(#f4f4f4, #a2a2a2);
+}

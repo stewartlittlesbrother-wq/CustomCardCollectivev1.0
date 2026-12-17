@@ -7871,8 +7871,8 @@ function renderBuilder() {
 
   if (!leader) warnings.push(state.dualLeader ? "Choose 2 leaders." : "Choose exactly 1 leader.");
   else if (state.dualLeader && !getCard(state.leaderId2)) warnings.push("Dual Leader: choose a second leader.");
-  // With the 50-card cap lifted, a non-50 deck is intentional — don't nag.
-  if (!anySize && mainCount !== 50) warnings.push(`Main deck has ${mainCount} cards. OPTCG style decks use 50.`);
+  // No "Main deck has N cards" line: it pushed the whole deck down a row, and the
+  // N/50 counter beside the deck name already shows it (user's call, v296).
 
   el.deckWarnings.innerHTML = warnings.map(text => `<div class="warning">${escapeHtml(text)}</div>`).join("");
   el.leaderSlot.innerHTML = leader ? renderDeckRow(leader, 1, true) : `<div class="empty">Leader slot</div>`;
