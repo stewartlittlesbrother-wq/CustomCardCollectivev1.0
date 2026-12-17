@@ -7875,6 +7875,10 @@ html:not(.deck-v2) .deck-table > .deck-toolbar {
   padding: 4px 8px;
 }
 html:not(.deck-v2) .deck-toolbar .deck-name-field { flex: 0 1 auto; min-width: 0; }
+/* v301: the name box gives way first, so the longer tool row stays on one line. */
+html:not(.deck-v2) .deck-toolbar .deck-name-field { flex: 0 1 260px; grid-template-columns: minmax(0, auto) minmax(120px, 1fr); }
+html:not(.deck-v2) .deck-toolbar .deck-name-field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.deck-v2) .deck-toolbar .deck-name-field input { width: 100%; min-width: 120px; }
 html:not(.deck-v2) .deck-toolbar .deck-name-field input { min-height: 26px; height: 26px; padding: 2px 7px; }
 html:not(.deck-v2) .deck-toolbar .deck-counts { flex: none; align-items: center; }
 html:not(.deck-v2) .deck-toolbar .warnings {
@@ -7901,7 +7905,7 @@ html:not(.deck-v2) .deck-toolbar .deck-tools { margin: 0 0 0 auto; gap: 5px; ali
 html:not(.deck-v2) .deck-toolbar .deck-tools button {
   min-height: 28px;
   height: 28px;
-  padding: 0 11px;
+  padding: 0 9px;
   font-size: .8rem;
   line-height: 1;
   border-radius: 6px;
@@ -7946,3 +7950,108 @@ html:not(.deck-v2) .deck-table .deck-board-scroll > .deck-list {
 html:not(.deck-v2) .builder-window.cards-big .deck-table .deck-board-scroll > .deck-list {
   grid-template-columns: repeat(auto-fill, 134px) !important;
 }
+
+/* v301 (classic layout): the collection header grows to fit its buttons - it was
+   a fixed 30px row with 41px buttons, so the card grid painted over them - and
+   the buttons are bar-sized. Search cards are a little larger by default. */
+html:not(.deck-v2) .collection-panel { grid-template-rows: auto minmax(0, 1fr); }
+html:not(.deck-v2) .collection-top { min-height: 0; padding: 4px 10px; }
+html:not(.deck-v2) .collection-top button {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 11px;
+  font-size: .8rem;
+  line-height: 1;
+  border-radius: 6px;
+}
+html:not(.deck-v2) .collection-panel .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+}
+html:not(.deck-v2) .builder-window.cards-big .collection-panel .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)) !important;
+}
+/* How many of a search card are in the deck. */
+html:not(.deck-v2) .card-tile .card-image { position: relative; }
+html:not(.deck-v2) .card-tile .card-image[data-qty]:not([data-qty="0"])::after {
+  content: "×" attr(data-qty);
+  position: absolute;
+  top: 4px;
+  left: 4px;   /* top-right is the alt-art pill */
+  z-index: 2;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #34d17f;
+  color: #06210f;
+  font-weight: 800;
+  font-size: .72rem;
+  line-height: 1.5;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .55);
+  pointer-events: none;
+}
+
+/* v301: Export List / Curve menus in the deck bar (hover or click). */
+.deck-tools .deck-menu-wrap { position: relative; display: inline-flex; }
+.deck-tools .deck-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 60;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 100%;
+  width: max-content;
+  margin-top: 0;
+  padding: 7px 5px 5px;
+  border: 1px solid #4a5059;
+  border-radius: 7px;
+  background: #15191f;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .55);
+}
+.deck-tools .deck-menu-wrap.open .deck-menu { display: flex; }
+html:not(.deck-v2) .deck-toolbar .deck-tools .deck-menu button {
+  width: 100%;
+  min-height: 28px;
+  height: auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #f1f3f5;
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: none;
+}
+html:not(.deck-v2) .deck-toolbar .deck-tools .deck-menu button:hover,
+html:not(.deck-v2) .deck-toolbar .deck-tools .deck-menu button:focus-visible { background: rgba(255, 255, 255, .12); }
+.deck-tools .deck-menu-wrap.open > .deck-menu-btn { background: rgba(255, 255, 255, .14); }
+.deck-curve-menu { width: 250px !important; padding: 8px 10px 10px !important; color: #e6e9ee; }
+.deck-curve-menu h5 { margin: 2px 0 6px; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: #9aa4b1; }
+.deck-curve-bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; height: 96px; margin-bottom: 8px; }
+.deck-curve-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; text-align: center; }
+.deck-curve-col em { font-style: normal; font-size: .68rem; font-weight: 800; color: #e6e9ee; line-height: 1.3; }
+.deck-curve-col span { display: block; border-radius: 3px 3px 0 0; background: #34d17f; }
+.deck-curve-col small { margin-top: 3px; font-size: .66rem; color: #9aa4b1; }
+.deck-curve-types { display: flex; height: 10px; overflow: hidden; border-radius: 5px; background: #2a3038; }
+.deck-curve-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .74rem; color: #c9d0d8; }
+.deck-curve-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.deck-curve-empty { margin: 4px 2px; font-size: .8rem; color: #9aa4b1; white-space: normal; }
+
+/* v301: Saved Decks folders fold up - the folder name is the toggle. */
+.saved-folder-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 2px 4px !important;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.saved-folder-toggle:hover strong { text-decoration: underline; }
+.saved-folder-caret { display: inline-block; width: 1em; color: var(--muted, #9aa4b1); font-size: .9rem; }
+.saved-folder-head.folded { opacity: .85; }

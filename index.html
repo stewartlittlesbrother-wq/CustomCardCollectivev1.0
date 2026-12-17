@@ -28,7 +28,7 @@
   <!-- Deck Builder new layout: on for everyone unless someone switched back to the classic one
        (decided before first paint so there is no flash). ?deckv2=0 / ?deckv2=1 switch it. -->
   <script>(function(){var on=false;try{var p=new URLSearchParams(location.search).get("deckv2");if(p==="1"||p==="0"){if(p==="1")localStorage.setItem("cc_deck_layout","v2");else localStorage.removeItem("cc_deck_layout");var u=new URL(location.href);u.searchParams.delete("deckv2");history.replaceState(null,"",u.pathname+u.search+u.hash);}on=localStorage.getItem("cc_deck_layout")==="v2";}catch(e){}if(on)document.documentElement.classList.add("deck-v2");})();</script>
-  <link rel="stylesheet" href="styles.css?v=fav-8">
+  <link rel="stylesheet" href="styles.css?v=fav-9">
   <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-8">
   <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-6">
   <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-2">
@@ -130,10 +130,10 @@
           <section class="home-section" aria-labelledby="homeNewTitle">
             <h2 class="home-section-title" id="homeNewTitle">What's new</h2>
             <ul class="home-news">
-              <li><span class="home-news-badge">NEW</span><div><strong>Bigger cards, snugger deck, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). Your deck's cards sit closer together, so more fit in a row, and the leader slot stays beside them. On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
-              <li><span class="home-news-badge">NEW</span><div><strong>Folders in the deck picker, Trash → Field</strong><span>Multiplayer's Pick a deck: a New folder tile at the end, Hide/Show on each folder, and drag a deck onto a folder's name to file it. On the board, a card in your trash can go straight to the field: Send to → Field → Stage or Character slot.</span></div></li>
-              <li><span class="home-news-badge old">EARLIER</span><div><strong>Classic Deck Builder is back</strong><span>The original layout returns, tidied up: no "Main deck has N cards" bar pushing the deck down, clearer tabs, and a slimmer bar above the deck (the leader reminder sits inside it) so your cards get more room. On the board, cards in the deck and trash viewer get small Send to / Reveal / Give tabs under them instead of buttons covering the card.</span></div></li>
-              <li><span class="home-news-badge old">EARLIER</span><div><strong>Only add cards to your own collections</strong><span>Once a collection has an owner, only the owner and its editors can add cards to it. The Card Importer now lists just the collections you can add to and asks you to pick one. Collections nobody owns stay open.</span></div></li>
+              <li><span class="home-news-badge">NEW</span><div><strong>Board clean-up, highlights stay on their card</strong><span>The board's Tools sidebar fits without scrolling (Counter and Restand All are gone) and the side piles and token zone sit right next to the board. A highlighted card keeps its highlight wherever it goes, and highlights clear at the end of every turn. The TOP / BOTTOM markers are back when you drag onto a Deck or Life, the trash viewer has a Bottom deck tab under each card, and Look at top cards can send a card straight to the field.</span></div></li>
+              <li><span class="home-news-badge">NEW</span><div><strong>Deck Builder: pick several colours, Most used cards</strong><span>Click more than one colour on the wheel to see all of them at once (great for two-colour and rainbow leaders); the Set filter is gone. The bar above the deck has Import TXT List / Export TXT List side by side, one Export List button for the picture (PNG or copy to clipboard), and Test hand, Most used cards and a cost Curve back from the newer layout. Saved Decks folders fold up, and the cards no longer cover the buttons above them.</span></div></li>
+              <li><span class="home-news-badge old">EARLIER</span><div><strong>Bigger cards, snugger deck, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). Your deck's cards sit closer together, so more fit in a row, and the leader slot stays beside them. On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
+              <li><span class="home-news-badge old">EARLIER</span><div><strong>Folders in the deck picker, Trash → Field</strong><span>Multiplayer's Pick a deck: a New folder tile at the end, Hide/Show on each folder, and drag a deck onto a folder's name to file it. On the board, a card in your trash can go straight to the field: Send to → Field → Stage or Character slot.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Delete cards by card number</strong><span>Owners can clear a whole set out of their collection: Edit collection → Delete cards by card number, type the start of the numbers (like NTDO) and it finds every match, whatever the numbers after it.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Offer a draw, or play friendly</strong><span>In an online game, the sidebar has 🤝 Offer a draw and Make it friendly. If your opponent accepts, a draw ends the game; a friendly game carries on. Either way it won’t count on your record or rating. (Not in tournament games.)</span></div></li>
           </section>
@@ -312,7 +312,7 @@
             <button type="button" class="red-button" id="resetFilters">Reset</button>
             <input id="filterQuick" type="hidden">
 
-            <div class="color-wheel-wrap" aria-label="Color shortcuts">
+            <div class="color-wheel-wrap" aria-label="Color shortcuts" title="Click colours to show cards of ANY of them - click a colour again to turn it off">
               <svg class="color-wheel" viewBox="0 0 120 120" role="img" aria-label="Choose a color">
                 <polygon class="wheel-core" points="60,60 60,8 105,34 105,86 60,112 15,86 15,34"></polygon>
                 <polygon class="wheel-wedge yellow" data-color-shortcut="yellow" points="60,60 60,8 15,34"></polygon>
@@ -333,7 +333,6 @@
               <button type="button" data-sort-field="power">Power</button>
             </div>
             <div class="filter-row">
-              <select id="setFilter" aria-label="Set"><option value="">Set</option></select>
               <select id="categoryFilter" aria-label="Type">
                 <option value="">Type</option>
                 <option value="leader">Leader</option>
@@ -419,11 +418,23 @@
                 <div id="deckWarnings" class="warnings"></div>
                 <div class="deck-tools">
                   <button class="red-button" type="button" id="saveDeckMini">Save</button>
-                  <button class="ghost" type="button" id="exportDeck">Export</button>
-                  <button class="ghost" type="button" id="exportDeckImage">Export Image</button>
-                  <button class="ghost" type="button" id="copyDeckImage">Copy Image</button>
+                  <button class="ghost" type="button" id="importDeck">Import TXT List</button>
+                  <button class="ghost" type="button" id="exportDeck">Export TXT List</button>
+                  <!-- One button for the deck picture: hover (or click) for the two choices. -->
+                  <div class="deck-menu-wrap">
+                    <button class="ghost deck-menu-btn" type="button" id="exportListBtn" aria-haspopup="true" aria-expanded="false">Export List ▾</button>
+                    <div class="deck-menu" role="menu">
+                      <button type="button" role="menuitem" id="exportDeckImage">Export as PNG</button>
+                      <button type="button" role="menuitem" id="copyDeckImage">Copy Image to Clipboard</button>
+                    </div>
+                  </div>
                   <button class="ghost" type="button" id="printDeck">🖨️ Print</button>
-                  <button class="ghost" type="button" id="importDeck">Import</button>
+                  <button class="ghost" type="button" id="testHandBtn" title="Draw sample opening hands and see the odds of drawing a card by turn X">🖐 Test hand</button>
+                  <button class="ghost" type="button" id="popularCardsBtn" title="The cards other players run most with this leader, from games played online">📊 Most used cards</button>
+                  <div class="deck-menu-wrap">
+                    <button class="ghost deck-menu-btn" type="button" id="deckCurveBtn" aria-haspopup="true" aria-expanded="false" title="Cost curve and card types of this deck">📈 Curve ▾</button>
+                    <div class="deck-menu deck-curve-menu" id="deckCurveMenu"></div>
+                  </div>
                   <button class="red-button" type="button" id="clearDeck">Clear</button>
                 </div>
               </div>
@@ -1360,15 +1371,15 @@
     </form>
   </dialog>
 
-  <script src="js/version.js?v=300"></script>
+  <script src="js/version.js?v=301"></script>
   <script src="js/rotate-prompt.js"></script>
   <script src="js/auth-ui.js?v=267"></script>
   <script src="js/boardBackground.js?v=2"></script>
   <script src="js/cards/cardCollections.js?v=draft-1"></script>
   <script src="js/cards/decks.js?v=creation-13"></script>
   <script src="js/manual-play.js?v=manual-28"></script>
-  <script src="app.js?v=creation-168"></script>
-  <script src="js/deck-v2.js?v=deckv2-12"></script>
+  <script src="app.js?v=creation-169"></script>
+  <script src="js/deck-v2.js?v=deckv2-13"></script>
   <script>
     // Home-page Turn Automation settings. Persists to localStorage under the
     // same key self.js reads at the start of each turn (getTurnAutomationSettings).

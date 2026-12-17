@@ -412,3 +412,17 @@
     -webkit-user-select: none;
     user-select: none;
 }
+
+/* v301: snug sidebar - everything fits on screen with no scrollbar. */
+html:not(.touch-device) .manual-sidebar { padding: 8px 12px; }
+html:not(.touch-device) .manual-sidebar h3 { margin: 2px 0 6px; padding-bottom: 5px; }
+html:not(.touch-device) .manual-sidebar .tool-btn { padding: 5px 8px; margin: 2px 0; }
+html:not(.touch-device) .manual-sidebar .separator { margin: 7px 0; }
+html:not(.touch-device) .manual-sidebar .phase-info { padding: 8px; margin: 6px 0; }
+html:not(.touch-device) .manual-sidebar .dice-roller-buttons .tool-btn { margin: 0; padding: 6px 4px; }
+html:not(.touch-device) .manual-sidebar .dice-roller-hint { margin-top: 4px; }
+html:not(.touch-device) .manual-sidebar .auto-turn-row { padding: 3px 4px; }
+/* Short screens: drop the one-line dice tip so the panel still fits. */
+@media (max-height: 760px) {
+    html:not(.touch-device) .manual-sidebar .dice-roller-hint { display: none; }
+}

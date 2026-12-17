@@ -111,15 +111,9 @@
         dots.addEventListener("click", (event) => {
             const dot = event.target.closest(".v2-dot");
             if (!dot) return;
-            const color = dot.dataset.color;
-            if (el.colorFilter.value === color) {
-                el.colorFilter.value = "";
-                $$("[data-color-shortcut]").forEach(wedge => wedge.classList.remove("selected"));
-                renderCardGrid();
-            } else {
-                const wedge = $(`[data-color-shortcut="${color}"]`);
-                if (wedge) wedge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-            }
+            // The wheel's wedge turns the colour on or off (several at once, v301).
+            const wedge = $(`[data-color-shortcut="${dot.dataset.color}"]`);
+            if (wedge) wedge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         });
         bar.append(dots);
 
@@ -212,7 +206,8 @@
     }
 
     function syncFilters() {
-        $$(".v2-dot").forEach(dot => dot.setAttribute("aria-pressed", String(el.colorFilter.value === dot.dataset.color)));
+        const pickedColors = (el.colorFilter.value || "").split(",");
+        $$(".v2-dot").forEach(dot => dot.setAttribute("aria-pressed", String(pickedColors.includes(dot.dataset.color))));
         $$(".v2-chip[data-type]").forEach(chip => chip.setAttribute("aria-pressed", String(el.categoryFilter.value === chip.dataset.type)));
         $$(".v2-chip[data-cost]").forEach(chip => chip.setAttribute("aria-pressed", String(el.costFilter.value === chip.dataset.cost)));
         if (resetButton) {

@@ -34,34 +34,24 @@
 
     <link rel="icon" type="image/svg+xml" href="../images/basic/custom-sim-logo.svg">
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/self.css?v=bleach-effects-72">
-    <link rel="stylesheet" href="../css/manual-play.css?v=manual-5">
+    <link rel="stylesheet" href="../css/self.css?v=bleach-effects-73">
+    <link rel="stylesheet" href="../css/manual-play.css?v=manual-6">
 </head>
 <body>
     <!-- Manual Play Sidebar -->
     <aside class="manual-sidebar" id="manualSidebar">
         <h3>Tools</h3>
+        <!-- v301 order: Draw Arrow, Add Note, Clear Notes, Clear Arrows, Sound,
+             Add from Outside of Play. Counter and Restand All were removed. -->
         <button class="tool-btn" id="drawArrowTool">→ Draw Arrow</button>
-        <button class="tool-btn secondary" id="resetArrowsTool">⟲ Reset Arrows</button>
-        <button class="tool-btn secondary" id="restandAllTool">↺ Restand All</button>
         <button class="tool-btn" id="addNoteTool">✎ Add Note</button>
         <button class="tool-btn warning" id="clearNotesTool">✖ Clear Notes</button>
-        <button class="tool-btn secondary" id="toggleExtraSlotsTool">▦ Extra Slots: Off</button>
+        <button class="tool-btn secondary" id="resetArrowsTool">⟲ Clear Arrows</button>
         <button class="tool-btn secondary" id="toggleSoundTool">🔊 Sound: On</button>
+        <!-- Bring in a card/DON!! that isn't in your deck (opens a chooser). -->
+        <button class="tool-btn secondary" id="addOutsidePlayBtn">➕ Add from Outside of Play</button>
+        <button class="tool-btn secondary" id="toggleExtraSlotsTool">▦ Extra Slots: Off</button>
         <button class="tool-btn secondary" id="clearHighlightsTool">✦ Clear Highlights</button>
-
-        <div class="separator"></div>
-
-        <div class="life-tracker">
-            <div class="life-tracker-title">Counter</div>
-            <div class="life-display" id="lifeDisplay">0</div>
-            <div class="life-controls">
-                <button class="life-btn" id="lifeMinus1">-1</button>
-                <button class="life-btn" id="lifePlus1">+1</button>
-                <button class="life-btn" id="lifeMinus5">-5</button>
-                <button class="life-btn" id="lifePlus5">+5</button>
-            </div>
-        </div>
 
         <div class="separator"></div>
 
@@ -69,8 +59,6 @@
             <div class="phase-label">Phase</div>
             <div class="phase-display" id="phaseDisplay">Your Turn</div>
             <button class="tool-btn secondary" id="nextTurnBtn" style="width: 100%; margin-top: 8px;">Next Turn</button>
-            <!-- Bring in a card/DON!! that isn't in your deck (opens a chooser). -->
-            <button class="tool-btn secondary" id="addOutsidePlayBtn" style="width: 100%; margin-top: 6px;">➕ Add from Outside of Play</button>
             <!-- Online matches only; shown by updateOnlinePhaseButton. -->
             <button class="tool-btn warning hidden" id="concedeBtn" style="width: 100%; margin-top: 6px;">I Lose</button>
         </div>
@@ -254,16 +242,16 @@
     </main>
 
     <script src="../js/core/phases.js?v=creation-13&t=20260714172304"></script>
-    <script src="../js/manual-play.js?v=manual-29&t=20260816000002"></script>
+    <script src="../js/manual-play.js?v=manual-30&t=20260816000002"></script>
     <script src="../js/cards/cardDatabase.js?v=cardnum-24"></script>
     <script src="../js/cards/decks.js?v=creation-18&t=20260714172304"></script>
     <script src="../js/core/deckParser.js?v=starting-2&t=20260714172304"></script>
 
     <script src="../js/boardBackground.js?v=2"></script>
-    <script src="../js/pages/self.js?v=spectate-130&t=20260816000002"></script>
+    <script src="../js/pages/self.js?v=spectate-131&t=20260816000002"></script>
   <script src="../js/rotate-prompt.js"></script>
 
-  <script src="../js/version.js?v=300"></script>
+  <script src="../js/version.js?v=301"></script>
   <script src="../js/auth-ui.js?v=267"></script>
 </body>
 </html>

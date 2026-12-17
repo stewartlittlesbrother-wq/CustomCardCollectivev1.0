@@ -422,11 +422,15 @@ function applyPublicTopReveal(player, publicPlayer) {
     player.deckTopReveal = { id: top.instanceId, to: "both" };
 }
 
-function createHiddenCards(count) {
-    return Array.from({ length: Number(count || 0) }, (_, index) => ({
-        instanceId: `hidden-${index}`,
-        hidden: true
-    }));
+function createHiddenCards(count, tags) {
+    // tags: the owner's highlight tags for these cards, in order (hand only).
+    // Firebase can hand an array back as an object, so accept both.
+    const list = Array.isArray(tags) ? tags : (tags && typeof tags === "object" ? Object.values(tags) : []);
+    return Array.from({ length: Number(count || 0) }, (_, index) => {
+        const card = { instanceId: `hidden-${index}`, hidden: true };
+        if (list[index]) card.hlTag = String(list[index]);
+        return card;
+    });
 }
 
 function createPublicCardSnapshot(card) {
@@ -584,7 +588,7 @@ function applyOnlinePlayerState(playerKey) {
     // stay hidden (counts only), with any revealed life cards shown.
     applyBoardToPlayer(player, publicPlayer.boardJson);
 
-    player.hand = createHiddenCards(publicPlayer.handCount);
+    player.hand = createHiddenCards(publicPlayer.handCount, publicPlayer.handIds);
     player.deck = createHiddenCards(publicPlayer.deckCount);
     player.life = createHiddenCards(publicPlayer.lifeCount);
 
@@ -625,7 +629,7 @@ function applySpectatorPlayerState(player, playerKey, publicPlayer) {
     } else {
         // Private state hasn't arrived yet - fall back to hidden counts so the
         // zones aren't empty for the first instant of spectating.
-        player.hand = createHiddenCards(publicPlayer.handCount);
+        player.hand = createHiddenCards(publicPlayer.handCount, publicPlayer.handIds);
         player.deck = createHiddenCards(publicPlayer.deckCount);
         player.life = createHiddenCards(publicPlayer.lifeCount);
         applyPublicTopReveal(player, publicPlayer);
@@ -1431,6 +1435,8 @@ function playFromPileToField(player, pileKey, card, zone, after) {
         pile.splice(index, 1);
         card.state = "active";
         if (card.attachedDon) card.attachedDon = 0;
+        // Played from the deck (v301): it comes onto the field face up.
+        if (pileKey === "deck") card.faceUp = true;
         return true;
     };
     const finish = (where) => {
@@ -1438,6 +1444,7 @@ function playFromPileToField(player, pileKey, card, zone, after) {
         renderCharacters();
         renderStages();
         renderTrash();
+        if (pileKey === "deck") window.renderDecks?.();
         after?.();
         window.scheduleOnlineBoardSync?.();
         playCardSound();
@@ -1469,7 +1476,7 @@ function playFromPileToField(player, pileKey, card, zone, after) {
         }
         player.characters[slot] = card;
         finish("character area");
-    }, "Cancel — leave it in the trash");
+    }, `Cancel — leave it in the ${pileKey === "deck" ? "deck" : "trash"}`);
 }
 
 function playCardFromHand(player, card) {
@@ -2063,6 +2070,36 @@ function clearCardHighlights() {
     commitHighlightKeys([]);
     addGameLog("Highlights cleared.");
 }
+// Highlights belong to a CARD, not a hand position (v301). Each card gets a small
+// random tag and the key is "card:<tag>", so trashing or playing a highlighted
+// card takes the mark with it and the next card in hand never inherits it.
+// Tags are only made by the card's owner (the opponent learns them from the
+// public handIds list and the board), and they're wiped from cards sitting in
+// the deck or Life (createPublicPlayerStateFromLocal), so nobody can follow a
+// card through a hidden zone.
+function hlTagOf(card, player) {
+    if (!card) return "";
+    if (!card.hlTag && !card.hidden && (!isOnlineMatch || isOwnOnlinePlayer(player))) {
+        card.hlTag = Math.random().toString(36).slice(2, 10);
+    }
+    return card.hlTag || "";
+}
+function hlKeyFor(card, player) {
+    const tag = hlTagOf(card, player);
+    return tag ? `card:${tag}` : "";
+}
+// Lets a board picture (character, stage, trash top, face-up pile) show the
+// highlight of the card it's showing.
+function markHighlightTarget(el, card, player) {
+    const key = hlKeyFor(card, player);
+    if (!el || !key) return;
+    el.setAttribute("data-hl-key", key);
+    if (getHighlightKeys().includes(key)) el.classList.add("card-highlighted");
+}
+// Every turn starts clean (v301). Quiet - no log line each turn.
+function clearHighlightsAtTurnEnd() {
+    if (getHighlightKeys().length) commitHighlightKeys([]);
+}
 function applyHighlights(keys) {
     const set = new Set(keys || getHighlightKeys());
     document.querySelectorAll("[data-hl-key]").forEach(el => {
@@ -2141,6 +2178,11 @@ function hydrateCard(card) {
 // making it render as a card back and blocking the next play). A JSON string
 // round-trips byte-for-byte, so the exact structure survives.
 function createPublicPlayerStateFromLocal(player) {
+    // Highlight tags (see hlTagOf): none on cards in hidden zones, one on every
+    // card that can be seen or pointed at, so they travel with the board.
+    [...(player.deck || []), ...(player.life || [])].forEach(card => { if (card && card.hlTag) delete card.hlTag; });
+    [player.leader, player.leader2, player.stage, ...(player.characters || []), ...(player.trash || []),
+        ...(player.extraFaceUp || []), ...(player.hand || [])].forEach(card => hlTagOf(card, player));
     const board = {
         leader: stripCard(player.leader || null),
         // Dual Leader twin (null for a normal deck) so the opponent sees both.
@@ -2182,6 +2224,9 @@ function createPublicPlayerStateFromLocal(player) {
     return {
         boardJson: JSON.stringify(board),
         handCount: player.hand?.length || 0,
+        // The hand's highlight tags in order, so the opponent can mark one exact
+        // card (it follows that card wherever it goes - v301).
+        handIds: (player.hand || []).map(card => hlTagOf(card, player) || ""),
         // How many cards in hand are freshly-taken Life cards (highlighted for
         // both players). The opponent can't see the hand, but can see how many
         // backs to highlight.
@@ -2457,6 +2502,8 @@ function applyTurnStartToPlayer(player, { isFirstTurn, skipDraw, donGain }) {
     // The "from Life" yellow highlight is transient - when the turn passes to you
     // it's no longer new, so drop it.
     clearFromLifeHighlights(player);
+    // Card highlights only last for the turn they were made in (v301).
+    clearHighlightsAtTurnEnd();
 
     // Nothing on the board to refresh on your opening turn.
     if (!isFirstTurn) {
@@ -3274,6 +3321,8 @@ async function handleOnlinePassTurn() {
         // turn that's finishing. resetArrows also wipes them on the opponent's
         // screen, so no stale arrows carry into the next turn.
         window.manualPlay?.resetArrows?.();
+        // Highlights only last for the turn (v301) - cleared for both players.
+        clearHighlightsAtTurnEnd();
 
         const ownPlayer = gameState[getOwnOnlinePlayerKey()];
         const phaseInfo = createPhaseLogProxy();
@@ -4512,6 +4561,23 @@ function fitBoardToViewport() {
         const natural = groups.reduce((h, g) => h + g.offsetHeight, 0) + Math.max(0, groups.length - 1) * 12 + 24;
         const pileScale = natural > 0 ? Math.min(1, (vh - 16) / natural) : 1;
         document.documentElement.style.setProperty("--pile-scale", pileScale.toFixed(4));
+
+        // Snug the piles (token zone included) against the board's left edge
+        // (v301). The board is centred in its region, which left a wide gap
+        // between it and the piles; the board itself keeps its size. Worked out
+        // from layout sizes (not the transformed rects), so it can't feed back.
+        const layoutEl = document.querySelector(".game-layout");
+        const boardEl = document.querySelector(".game-board");
+        let shift = 0;
+        if (layoutEl && boardEl && getComputedStyle(col).display !== "none") {
+            const region = layoutEl.getBoundingClientRect();
+            const boardLeft = (region.left + region.right) / 2 - (boardEl.offsetWidth * scale) / 2;
+            const pilesWidth = Math.max(0, ...groups.map(g => g.offsetWidth)) * pileScale;
+            const pilesRight = railPx("--tools-w") + railPx("--pile-rail-w") / 2 + pilesWidth / 2;
+            const PILE_GAP = 10;
+            shift = Math.max(0, Math.round(boardLeft - PILE_GAP - pilesRight));
+        }
+        document.documentElement.style.setProperty("--pile-rail-shift", `${shift}px`);
     }
 
     // Arrows/notes are positioned in viewport space, so refresh them on rescale
@@ -5519,6 +5585,8 @@ function detachPlayerDon(player) {
 }
 
 function startPlayerTurn(player) {
+    // A new turn: last turn's highlights go (v301).
+    clearHighlightsAtTurnEnd();
     const playerKey = player === gameState.player1 ? "player1" : "player2";
     const playerNum = playerKey === "player1" ? "1" : "2";
     gameState.currentPlayer = player;
@@ -6787,6 +6855,7 @@ function renderExtraPile(player, playerKey, pileKey, areaId, faceUp) {
         img.src = faceUp ? cardArtSrc(topCard) : cardBackImage;
         img.alt = faceUp ? (topCard?.name || "Card") : "Face-down card";
         img.className = "extra-pile-img";
+        if (faceUp) markHighlightTarget(img, topCard, player);
         img.draggable = true;
         img.setAttribute("data-card-source", "extra");
         img.setAttribute("data-player", playerKey);
@@ -7434,6 +7503,7 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
     // Ghost placeholder — the visible "gap" that moves as you drag
     const ghost = document.createElement("div");
     ghost.style.cssText = "border-radius:4px;border:2px dashed #FFD700;background:rgba(255,215,0,0.10);aspect-ratio:5/7;box-sizing:border-box;display:none;pointer-events:none;margin-bottom:20px;";
+    if (pileKey === "trash") ghost.style.marginBottom = "40px";   // trash cards have two tab rows
 
     let dragSrcIndex = null;   // display index of card being dragged
     let dragSrcFrame = null;   // the actual source frame element (tracked by reference so it
@@ -7508,7 +7578,7 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             frame.draggable = true;
             frame._card = card;
             frame._di   = displayIndex;
-            frame.style.cssText = "position:relative;cursor:grab;user-select:none;padding-bottom:20px;";
+            frame.style.cssText = `position:relative;cursor:grab;user-select:none;padding-bottom:${pileKey === "trash" ? 40 : 20}px;`;
             frameRefs.push(frame);
 
             // Position number badge
@@ -7592,13 +7662,18 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             botBtn.textContent = "\u2193 Bottom deck";
             tBtn.textContent = "\uD83D\uDDD1 Trash";
             sendList.appendChild(hBtn);
-            sendList.appendChild(botBtn);
+            // In the trash viewer "Bottom deck" is its own tab right under the
+            // card instead (v301), so it's one click.
+            if (pileKey !== "trash") sendList.appendChild(botBtn);
             if (pileKey !== "trash") sendList.appendChild(tBtn);
             sendList.appendChild(topBtn);
 
-            // Trash only: "Field" -> Stage / Character slot (v297).
+            // Trash and deck: "Field" -> Stage / Character slot (v297; deck v301,
+            // e.g. playing a card found while looking at the top of the deck).
+            // Only for cards you're allowed to move.
             let fieldOpts = null;
-            if (pileKey === "trash") {
+            const mayMove = typeof window.canMoveCardsOf !== "function" || window.canMoveCardsOf(getPlayerKey(player));
+            if ((pileKey === "trash" || pileKey === "deck") && mayMove) {
                 const fieldBtn = mkSmBtn("\u2694 Field \u25B8", "#2E7D32");
                 fieldOpts = document.createElement("div");
                 fieldOpts.style.cssText = "display:none;flex-direction:column;gap:2px;padding-left:12px;";
@@ -7608,7 +7683,7 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
                 const showField = (open) => { fieldOpts.style.display = open ? "flex" : "none"; };
                 fieldBtn.addEventListener("mouseenter", () => showField(true));
                 fieldBtn.onclick = (e) => { e.stopPropagation(); showField(fieldOpts.style.display !== "flex"); };
-                const afterMove = () => { renderPileSource(); buildGrid(); };
+                const afterMove = () => { if (peekIds) peekIds.delete(card.instanceId); renderPileSource(); buildGrid(); };
                 stageBtn.onclick = (e) => { e.stopPropagation(); playFromPileToField(player, pileKey, card, "stage", afterMove); };
                 charBtn.onclick = (e) => { e.stopPropagation(); playFromPileToField(player, pileKey, card, "character", afterMove); };
                 sendList.append(fieldBtn, fieldOpts);
@@ -7634,6 +7709,19 @@ function showDeckViewer(player, pileKey = "deck", pileLabel = "Deck", peekCount 
             revealTab.title = "Show this card to your opponent (it goes in the game log)";
             revealTab.onclick = revBtn.onclick;
 
+            if (pileKey === "trash") {
+                // Two rows under a trash card: "Bottom deck" straight under the
+                // picture, then the usual tabs.
+                hoverPanel.style.height = "38px";
+                hoverPanel.style.flexWrap = "wrap";
+                hoverPanel.style.alignContent = "flex-start";
+                const bottomTab = mkTab("\u2193 Bottom deck", "#9C27B0");
+                bottomTab.style.flex = "1 0 100%";
+                bottomTab.style.borderRadius = "0";
+                bottomTab.title = "Put this card on the bottom of your deck";
+                bottomTab.onclick = botBtn.onclick;
+                hoverPanel.appendChild(bottomTab);
+            }
             hoverPanel.appendChild(sendWrap);
             hoverPanel.appendChild(revealTab);
 
@@ -7860,7 +7948,8 @@ function renderPlayerHand(player, handElementId, hidden) {
             cardElement.appendChild(img);
 
             // Right-click an opponent hand card to highlight it for BOTH players.
-            const hlKey = `hand:${getPlayerKey(player)}:${index}`;
+            // Keyed to the card itself (v301), not its place in the hand.
+            const hlKey = hlKeyFor(card, player) || `hand:${getPlayerKey(player)}:${index}`;
             cardElement.setAttribute("data-hl-key", hlKey);
             if (getHighlightKeys().includes(hlKey)) cardElement.classList.add("card-highlighted");
             cardElement.addEventListener("contextmenu", (event) => {
@@ -7871,7 +7960,7 @@ function renderPlayerHand(player, handElementId, hidden) {
         } else {
             // Same highlight key as the hidden view, so the card's OWNER sees the
             // highlight on their own (face-up) hand card too — "both players see it".
-            const hlKey = `hand:${getPlayerKey(player)}:${index}`;
+            const hlKey = hlKeyFor(card, player) || `hand:${getPlayerKey(player)}:${index}`;
             cardElement.setAttribute("data-hl-key", hlKey);
             if (getHighlightKeys().includes(hlKey)) cardElement.classList.add("card-highlighted");
 
@@ -8855,6 +8944,7 @@ function renderPlayerCharacters(player, playerKey) {
         img.src = cardArtSrc(card);
         img.alt = card.name;
         img.className = "board-card-img board-character-card";
+        markHighlightTarget(img, card, player);
 
         img.setAttribute("data-card-image", cardArtSrc(card));
         img.setAttribute("data-player", playerKey);
@@ -9018,6 +9108,7 @@ function renderPlayerStage(player, stageAreaId) {
     img.src = cardArtSrc(player.stage);
     img.alt = player.stage.name;
     img.className = "deck-card-img board-card-img board-stage-card";
+    markHighlightTarget(img, player.stage, player);
 
     img.setAttribute("data-card-image", cardArtSrc(player.stage));
     img.setAttribute("data-player", playerKey);
@@ -9195,6 +9286,7 @@ function renderPlayerTrash(player, trashAreaId) {
         img.src = cardArtSrc(topCard);
         img.alt = topCard.name;
         img.className = "deck-card-img life-card-img board-card-img";
+        markHighlightTarget(img, topCard, player);
         img.setAttribute("data-card-image", cardArtSrc(topCard));
         img.setAttribute("data-player", getPlayerKey(player));
         applyCardAnimationClass(img, takeCardAnimationClass(topCard));

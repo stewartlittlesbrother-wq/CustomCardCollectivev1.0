@@ -4624,8 +4624,13 @@ body.extra-slots-off .extra-slots-wrap { display: none !important; }
    they're always fully in view with no scrolling. */
 .extra-zones-column {
     position: fixed;
-    left: var(--tools-w);
+    /* --pile-rail-shift (fitBoardToViewport) slides the piles right until they
+       sit snug against the board's left edge (v301). */
+    left: calc(var(--tools-w) + var(--pile-rail-shift, 0px));
     right: auto;
+    /* The rail is full height; once shifted it overlaps the board's edge, so only
+       the piles themselves take clicks and drops. */
+    pointer-events: none;
     top: 0;
     bottom: 0;
     width: var(--pile-rail-w);
@@ -4644,6 +4649,7 @@ body.extra-slots-off .extra-slots-wrap { display: none !important; }
 .extra-zones-column > .extra-zones-group {
     transform: scale(var(--pile-scale, 1));
     transform-origin: center;
+    pointer-events: auto;
 }
 /* Piles restored to full card size. */
 .token-zone-area,

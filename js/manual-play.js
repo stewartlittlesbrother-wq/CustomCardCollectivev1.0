@@ -1669,6 +1669,31 @@ const manualPlay = {
         };
 
         let ptrDrag = null;
+        // Over a Deck or Life pile mid-drag, show the TOP / BOTTOM halves and
+        // light up the one the card will go to (v301). The native drag drew these;
+        // they went missing when the pointer drag replaced it. Upper half = top,
+        // the same rule the drop handlers use. Cleared on drop/cancel by
+        // clearAllHighlights().
+        const showPointerSplit = (x, y) => {
+            const under = document.elementFromPoint(x, y);
+            const pile = under && typeof under.closest === "function"
+                ? (under.closest(".deck-area") || under.closest(".life-area"))
+                : null;
+            if (!pile) { if (document.querySelector(".split-drop-zone")) clearSplitDropZones(); return; }
+            showSplitDropZone(pile);
+            const rect = pile.getBoundingClientRect();
+            const isTop = y < rect.top + rect.height / 2;
+            const top = document.querySelector(".split-top-zone");
+            const bottom = document.querySelector(".split-bottom-zone");
+            if (top) {
+                top.style.backgroundColor = isTop ? "rgba(255, 255, 0, 0.38)" : "rgba(255, 255, 0, 0.08)";
+                top.style.borderStyle = isTop ? "solid" : "dashed";
+            }
+            if (bottom) {
+                bottom.style.backgroundColor = isTop ? "rgba(255, 100, 100, 0.08)" : "rgba(255, 100, 100, 0.38)";
+                bottom.style.borderStyle = isTop ? "dashed" : "solid";
+            }
+        };
         const moveGhost = (ghost, x, y) => {
             const w = ghost.offsetWidth, h = ghost.offsetHeight;
             ghost.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px)`;
@@ -1724,6 +1749,7 @@ const manualPlay = {
                 highlightAllZones();
             }
             if (ptrDrag.ghost) moveGhost(ptrDrag.ghost, e.clientX, e.clientY);
+            showPointerSplit(e.clientX, e.clientY);
             if (e.cancelable) e.preventDefault();                  // no scroll/selection mid-drag
         }, true);
 

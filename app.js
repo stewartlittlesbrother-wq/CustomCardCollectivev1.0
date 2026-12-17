@@ -6122,6 +6122,76 @@ function importDeckFromText(text) {
   return true;
 }
 
+// Classic Deck Builder bar extras (v301): Test hand and Most used cards (they
+// were only in the newer layout), and two small menus that open on hover or click
+// - Export List (the deck picture) and the cost Curve.
+function setupDeckToolMenus() {
+  document.querySelector("#testHandBtn")?.addEventListener("click", () => window.ccOpenHandTester?.());
+  document.querySelector("#popularCardsBtn")?.addEventListener("click", () => window.ccOpenLeaderStats?.());
+
+  const wraps = [...document.querySelectorAll(".deck-tools .deck-menu-wrap")];
+  const setOpen = (wrap, open) => {
+    wrap.classList.toggle("open", open);
+    wrap.querySelector(".deck-menu-btn")?.setAttribute("aria-expanded", String(open));
+    if (open && wrap.querySelector("#deckCurveMenu")) fillDeckCurveMenu();
+  };
+  wraps.forEach(wrap => {
+    const button = wrap.querySelector(".deck-menu-btn");
+    let closeTimer = null;
+    wrap.addEventListener("mouseenter", () => {
+      clearTimeout(closeTimer);
+      wraps.forEach(other => { if (other !== wrap) setOpen(other, false); });
+      setOpen(wrap, true);
+    });
+    // A short grace period, so moving down onto the list doesn't shut it.
+    wrap.addEventListener("mouseleave", () => { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(wrap, false), 250); });
+    button?.addEventListener("click", event => {
+      event.stopPropagation();
+      setOpen(wrap, !wrap.classList.contains("open"));
+    });
+    // Picking an item runs it (its own click handler) and closes the menu.
+    wrap.querySelectorAll(".deck-menu [role=menuitem]").forEach(item =>
+      item.addEventListener("click", () => setTimeout(() => setOpen(wrap, false), 0)));
+  });
+  document.addEventListener("click", event => {
+    wraps.forEach(wrap => { if (!wrap.contains(event.target)) setOpen(wrap, false); });
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") wraps.forEach(wrap => setOpen(wrap, false));
+  });
+}
+
+// The Curve menu: cards at each cost (0-8+) and the character / event / stage split.
+function fillDeckCurveMenu() {
+  const menu = document.querySelector("#deckCurveMenu");
+  if (!menu) return;
+  const entries = deckEntries();
+  const buckets = Array(9).fill(0);
+  const types = { character: 0, event: 0, stage: 0 };
+  let total = 0;
+  entries.forEach(({ card, qty }) => {
+    const cost = Number(displayCost(card));
+    buckets[Math.min(8, Number.isFinite(cost) ? Math.max(0, cost) : 0)] += qty;
+    if (card.category in types) types[card.category] += qty;
+    total += qty;
+  });
+  if (!total) {
+    menu.innerHTML = `<p class="deck-curve-empty">Add cards to your deck to see its cost curve.</p>`;
+    return;
+  }
+  const max = Math.max(1, ...buckets);
+  const typeColor = { character: "#10b981", event: "#3b8eea", stage: "#e2b451" };
+  menu.innerHTML = `
+    <h5>Cost curve</h5>
+    <div class="deck-curve-bars">${buckets.map((value, index) =>
+      `<div class="deck-curve-col" title="${value} card${value === 1 ? "" : "s"} at cost ${index === 8 ? "8+" : index}"><em>${value || ""}</em><span style="height:${value ? Math.max(8, Math.round((value / max) * 100)) : 3}%"></span><small>${index === 8 ? "8+" : index}</small></div>`).join("")}</div>
+    <h5>Card types</h5>
+    <div class="deck-curve-types">${Object.entries(types).filter(([, value]) => value).map(([key, value]) =>
+      `<span style="flex:${value};background:${typeColor[key]}"></span>`).join("")}</div>
+    <div class="deck-curve-legend">${Object.entries(types).map(([key, value]) =>
+      `<span><i style="background:${typeColor[key]}"></i>${key[0].toUpperCase() + key.slice(1)}s <b>${value}</b></span>`).join("")}</div>`;
+}
+
 // Deck Builder "Test hand": sample opening hands, mulligan, draws and the odds of
 // drawing a card by a given turn (js/handTester.js, loaded on first use).
 window.ccOpenHandTester = () => {
@@ -6413,7 +6483,7 @@ function deckImageFailed(err, verb) {
   if (/taint|security|insecure/i.test(String(err && err.message))) {
     toast("Blocked: some card art is hotlinked from another site and can't be captured into an image.");
   } else if (err && err.name === "NotAllowedError") {
-    toast("Your browser didn't allow copying the image — use Export Image instead.");
+    toast("Your browser didn't allow copying the image — use Export List → Export as PNG instead.");
   } else {
     toast(`Deck image ${verb} failed — see console for details.`);
   }
@@ -6452,7 +6522,7 @@ function copyDeckImage() {
   const source = deckImageSource();
   if (!source) return;
   if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined") {
-    toast("This browser can't copy images — use Export Image instead.");
+    toast("This browser can't copy images — use Export List → Export as PNG instead.");
     return;
   }
   const done = busyButton(el.copyDeckImage, "Copying…");
@@ -7569,7 +7639,8 @@ function filteredCards() {
   // The second box works like the first, but hides what it finds.
   const exclude = el.excludeInput?.value.trim() || "";
   const category = el.categoryFilter.value;
-  const color = el.colorFilter.value;
+  // Several colours can be picked (v301): a card shows if it has ANY of them.
+  const colors = (el.colorFilter.value || "").split(",").filter(Boolean);
   const leader = getCard(state.leaderId);
   // In Dual Leader format the pool is the UNION of both leaders' colours.
   const leaderColors = activeLeaderColorSet();
@@ -7621,8 +7692,7 @@ function filteredCards() {
     return (!query || evaluateSearchQuery(query, card, state.searchMode))
       && (!exclude || !evaluateSearchQuery(exclude, card, state.searchMode, false))
       && (!category || card.category === category)
-      && (!color || card.colors.includes(color))
-      && (!el.setFilter.value || card.setCode === el.setFilter.value)
+      && (!colors.length || colors.some(pick => card.colors.includes(pick)))
       && (!el.costFilter.value || String(displayCost(card)) === el.costFilter.value)
       && (!el.powerFilter.value || String(card.power) === el.powerFilter.value)
       && (!el.counterFilter.value || String(card.counter) === el.counterFilter.value)
@@ -7790,7 +7860,6 @@ function matchSearchToken(card, token) {
 }
 
 function populateFilterOptions() {
-  setSelectOptions(el.setFilter, "Set", uniqueValues(card => card.setCode));
   setSelectOptions(el.costFilter, "Cost", uniqueValues(card => String(displayCost(card))).sort((a, b) => Number(a) - Number(b)));
   setSelectOptions(el.powerFilter, "Power", uniqueValues(card => String(card.power)).sort((a, b) => Number(a) - Number(b)));
   setSelectOptions(el.counterFilter, "Counter", uniqueValues(card => String(card.counter)).sort((a, b) => Number(a) - Number(b)));
@@ -8052,17 +8121,25 @@ function renderSavedDecks() {
               <option value="__new">+ New folder…</option>
             </select>
           </label>`;
+  // Folded folders (v301). Same list the Multiplayer deck picker's Hide/Show
+  // uses ("none" = the decks in no folder), so it's remembered and synced.
+  const folded = new Set(deckFolderData().hidden || []);
+  const groupId = group => (group.folder ? group.folder.id : "none");
+  const foldButton = (group, label) => {
+    const open = !folded.has(groupId(group));
+    return `<button type="button" class="saved-folder-toggle" data-folder-fold="${escapeAttr(groupId(group))}" aria-expanded="${open}" title="${open ? "Fold this folder up" : "Open this folder"}"><span class="saved-folder-caret" aria-hidden="true">${open ? "▾" : "▸"}</span>${label}</button>`;
+  };
   const folderHead = group => group.folder
-    ? `<div class="saved-folder-head">
-        <strong>📁 ${escapeHtml(group.folder.name)}</strong>
+    ? `<div class="saved-folder-head${folded.has(groupId(group)) ? " folded" : ""}">
+        ${foldButton(group, `<strong>📁 ${escapeHtml(group.folder.name)}</strong>`)}
         <span>${group.items.length} deck${group.items.length === 1 ? "" : "s"}</span>
         <button type="button" class="ghost" data-folder-rename="${escapeAttr(group.folder.id)}">Rename</button>
         <button type="button" class="ghost danger" data-folder-delete="${escapeAttr(group.folder.id)}">Delete folder</button>
-      </div>${group.items.length ? "" : `<div class="saved-folder-empty">No decks here yet - pick this folder from a deck's Folder menu.</div>`}`
-    : (folderList.length ? `<div class="saved-folder-head"><strong>No folder</strong><span>${group.items.length} deck${group.items.length === 1 ? "" : "s"}</span></div>` : "");
+      </div>${group.items.length || folded.has(groupId(group)) ? "" : `<div class="saved-folder-empty">No decks here yet - pick this folder from a deck's Folder menu.</div>`}`
+    : (folderList.length ? `<div class="saved-folder-head${folded.has("none") ? " folded" : ""}">${foldButton(group, "<strong>No folder</strong>")}<span>${group.items.length} deck${group.items.length === 1 ? "" : "s"}</span></div>` : "");
   const decks = groups.flatMap(group => group.items);
   el.savedDeckList.innerHTML = (total || folderList.length)
-    ? groups.map(group => folderHead(group) + group.items.map(({ deck, index }) => {
+    ? groups.map(group => folderHead(group) + (folderList.length && folded.has(groupId(group)) ? [] : group.items).map(({ deck, index }) => {
       const leader = getCard(deck.leaderId);
       const count = deckSnapshotCount(deck.deck);
 
@@ -8433,6 +8510,8 @@ function renderCardGrid() {
     // exact card, not another collection's card that shares the number.
     article.dataset.cardKey = projectCardKey(card);
     image.innerHTML = cardVisual(card);
+    // How many are in the deck already (badge in the corner, v301).
+    image.dataset.qty = String((state.deck && state.deck[card.id]) || 0);
     name.textContent = card.name;
     meta.textContent = cardMeta(card);
 
@@ -10532,7 +10611,6 @@ function bindEvents() {
   [
     el.categoryFilter,
     el.colorFilter,
-    el.setFilter,
     el.costFilter,
     el.powerFilter,
     el.counterFilter,
@@ -10868,6 +10946,7 @@ function bindEvents() {
   el.copyDeckImage?.addEventListener("click", copyDeckImage);
   el.printDeck?.addEventListener("click", openPrintDeckModal);
   el.importDeck?.addEventListener("click", openDeckImport);
+  setupDeckToolMenus();
   el.deckShareCopy?.addEventListener("click", copyDeckShareText);
   el.deckShareLoad?.addEventListener("click", () => {
     if (importDeckFromText(el.deckShareText?.value || "")) closeDeckSharePanels();
@@ -10889,7 +10968,6 @@ function bindEvents() {
     el.filterQuick.value = "";
     el.categoryFilter.value = "";
     el.colorFilter.value = "";
-    el.setFilter.value = "";
     el.costFilter.value = "";
     el.powerFilter.value = "";
     el.counterFilter.value = "";
@@ -10904,11 +10982,16 @@ function bindEvents() {
     el.filterQuick.value = "";
     renderCardGrid();
   });
+  // Colour wheel: each click turns a colour on or off, so a two-colour or
+  // rainbow leader's cards can be browsed together (v301).
   document.querySelectorAll("[data-color-shortcut]").forEach(button => {
     button.addEventListener("click", () => {
-      el.colorFilter.value = button.dataset.colorShortcut;
+      const picked = new Set((el.colorFilter.value || "").split(",").filter(Boolean));
+      const color = button.dataset.colorShortcut;
+      if (picked.has(color)) picked.delete(color); else picked.add(color);
+      el.colorFilter.value = [...picked].join(",");
       document.querySelectorAll("[data-color-shortcut]").forEach(wedge => {
-        wedge.classList.toggle("selected", wedge.dataset.colorShortcut === button.dataset.colorShortcut);
+        wedge.classList.toggle("selected", picked.has(wedge.dataset.colorShortcut));
       });
       renderCardGrid();
     });
@@ -10971,6 +11054,15 @@ function bindEvents() {
   });
 
   el.savedDeckList.addEventListener("click", event => {
+    const foldId = event.target.closest("[data-folder-fold]")?.dataset.folderFold;
+    if (foldId) {
+      const data = deckFolderData();
+      const folded = new Set(data.hidden || []);
+      if (folded.has(foldId)) folded.delete(foldId); else folded.add(foldId);
+      window.saveDeckFolders?.({ ...data, hidden: [...folded] });
+      renderSavedDecks();
+      return;
+    }
     const renameId = event.target.closest("[data-folder-rename]")?.dataset.folderRename;
     if (renameId) { renameDeckFolder(renameId); renderSavedDecks(); return; }
     const deleteFolderId = event.target.closest("[data-folder-delete]")?.dataset.folderDelete;
