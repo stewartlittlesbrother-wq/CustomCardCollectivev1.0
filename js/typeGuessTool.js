@@ -73,7 +73,7 @@ function injectStyles() {
     style.id = "tgToolStyles";
     style.textContent = `
 .tg-overlay { position: fixed; inset: 0; z-index: 2147483200; display: grid; place-items: center; background: rgba(0,0,0,.62); padding: 16px; }
-.tg-dialog { width: min(620px, 96vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px;
+.tg-dialog { width: min(620px, calc(96vw / var(--page-zoom, 1))); max-height: calc(90vh / var(--page-zoom, 1)); display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px;
   background: var(--surface, #101614); color: var(--ink, #f3f8f5); border: 1px solid var(--line, #263029); box-shadow: var(--shadow, 0 20px 60px rgba(0,0,0,.5)); }
 .tg-dialog h2 { margin: 0; font-size: 1.1rem; }
 .tg-dialog p { margin: 0; color: var(--muted, #9db1a8); font-size: .86rem; line-height: 1.45; }

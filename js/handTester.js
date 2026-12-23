@@ -262,7 +262,7 @@ function injectStyles() {
     s.textContent = `
 .ht-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(4, 6, 8, .78); backdrop-filter: blur(3px); }
-.ht-dialog { width: min(1120px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden;
+.ht-dialog { width: min(1120px, 100%); max-height: calc(calc(100vh / var(--page-zoom, 1)) - 32px); display: flex; flex-direction: column; overflow: hidden;
   background: #101614; color: #f3f8f5; border: 1px solid #263029; border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
   font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; }
 .ht-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid #263029; }

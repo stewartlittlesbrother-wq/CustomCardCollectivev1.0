@@ -86,12 +86,9 @@
         if (tip) searchWrap.append(tip);
         bar.append(searchWrap);
 
-        // The second box: hides the cards it finds.
-        if (el.excludeInput) {
-            const excludeWrap = make("div", "v2-search v2-exclude");
-            excludeWrap.append(el.excludeInput);
-            bar.append(excludeWrap);
-        }
+        // AND / OR (v304): the buttons that type && / || into the search box.
+        const ops = $(".search-ops", stack);
+        if (ops) bar.append(ops);
 
         // Colors: dots that drive the original color wedges (so their handlers run).
         const dots = make("div", "v2-dots");
@@ -211,7 +208,7 @@
         $$(".v2-chip[data-type]").forEach(chip => chip.setAttribute("aria-pressed", String(el.categoryFilter.value === chip.dataset.type)));
         $$(".v2-chip[data-cost]").forEach(chip => chip.setAttribute("aria-pressed", String(el.costFilter.value === chip.dataset.cost)));
         if (resetButton) {
-            const any = [el.searchInput, el.excludeInput, el.categoryFilter, el.colorFilter, el.setFilter, el.costFilter,
+            const any = [el.searchInput, el.categoryFilter, el.colorFilter, el.setFilter, el.costFilter,
                 el.powerFilter, el.counterFilter, el.rarityFilter, el.blockFilter].some(field => field && field.value);
             resetButton.hidden = !any;
         }

@@ -4559,7 +4559,14 @@ function fitBoardToViewport() {
         // offsetHeight is the pre-transform layout height, so measuring here does
         // not feed back into the scale we're about to set.
         const natural = groups.reduce((h, g) => h + g.offsetHeight, 0) + Math.max(0, groups.length - 1) * 12 + 24;
-        const pileScale = natural > 0 ? Math.min(1, (vh - 16) / natural) : 1;
+        const pileFit = natural > 0 ? Math.min(1, (vh - 16) / natural) : 1;
+        // The pile cards are the board's own card size, so they shrink WITH the
+        // board (v304). They used to shrink only when they ran out of height, so
+        // on a smaller window they stayed big next to the board's small cards.
+        // Touch layouts keep the old rule (their board is laid out differently).
+        const pileScale = document.documentElement.classList.contains("touch-device")
+            ? pileFit
+            : Math.min(pileFit, scale);
         document.documentElement.style.setProperty("--pile-scale", pileScale.toFixed(4));
 
         // Snug the piles (token zone included) against the board's left edge

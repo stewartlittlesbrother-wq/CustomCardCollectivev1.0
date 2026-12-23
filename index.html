@@ -23,16 +23,53 @@
     } catch (e) {}
   })();
   </script>
+  <!-- Page size (v304): on smaller screens the whole site is drawn smaller, like
+       zooming the browser out - 75% at 1536px wide or less (or under ~720px tall),
+       easing up to 100% at 1920px - so it looks the way it does on a big screen.
+       Touch devices are left alone (they already get the desktop layout scaled to
+       fit). Settings → Screen → Page size can pick a fixed size. --page-zoom lets
+       the CSS undo the zoom on vh/vw sizes; window.ccPageZoom is for scripts. -->
+  <script>
+  (function () {
+    var root = document.documentElement;
+    function auto() {
+      var w = window.innerWidth || 1920, h = window.innerHeight || 1000;
+      var byWidth = 0.75 + 0.25 * (w - 1536) / (1920 - 1536);
+      var byHeight = 0.75 + 0.25 * (h - 720) / (900 - 720);
+      var z = Math.min(1, byWidth, byHeight);
+      return Math.max(0.75, Math.round(z * 100) / 100);
+    }
+    function pick() {
+      if (root.classList.contains("touch-device")) return 1;
+      var mode = "auto";
+      try { mode = localStorage.getItem("cc_page_zoom") || "auto"; } catch (e) {}
+      if (mode === "auto") return auto();
+      var n = Number(mode);
+      return n >= 0.5 && n <= 1 ? n : 1;
+    }
+    function apply() {
+      var z = pick();
+      if (z === window.ccPageZoom) return;
+      window.ccPageZoom = z;
+      root.style.zoom = z === 1 ? "" : String(z);
+      root.style.setProperty("--page-zoom", String(z));
+    }
+    window.ccApplyPageZoom = apply;
+    apply();
+    window.addEventListener("resize", apply);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", apply);
+  })();
+  </script>
   <title>Golds Customs</title>
   <link rel="icon" type="image/svg+xml" href="images/basic/custom-sim-logo.svg">
   <!-- Deck Builder new layout: on for everyone unless someone switched back to the classic one
        (decided before first paint so there is no flash). ?deckv2=0 / ?deckv2=1 switch it. -->
   <script>(function(){var on=false;try{var p=new URLSearchParams(location.search).get("deckv2");if(p==="1"||p==="0"){if(p==="1")localStorage.setItem("cc_deck_layout","v2");else localStorage.removeItem("cc_deck_layout");var u=new URL(location.href);u.searchParams.delete("deckv2");history.replaceState(null,"",u.pathname+u.search+u.hash);}on=localStorage.getItem("cc_deck_layout")==="v2";}catch(e){}if(on)document.documentElement.classList.add("deck-v2");})();</script>
-  <link rel="stylesheet" href="styles.css?v=fav-10">
-  <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-8">
+  <link rel="stylesheet" href="styles.css?v=fav-11">
+  <link rel="stylesheet" href="css/deck-v2.css?v=deckv2-9">
   <link rel="stylesheet" href="css/multiplayer-tab.css?v=mpx-6">
-  <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-2">
-  <link rel="stylesheet" href="css/players-tab.css?v=1">
+  <link rel="stylesheet" href="css/tournaments-tab.css?v=tab-3">
+  <link rel="stylesheet" href="css/players-tab.css?v=2">
 </head>
 <body>
   <div class="app-shell">
@@ -130,12 +167,12 @@
           <section class="home-section" aria-labelledby="homeNewTitle">
             <h2 class="home-section-title" id="homeNewTitle">What's new</h2>
             <ul class="home-news">
-              <li><span class="home-news-badge">NEW</span><div><strong>Board clean-up, highlights stay on their card</strong><span>The board's Tools sidebar fits without scrolling (Counter and Restand All are gone) and the side piles and token zone sit right next to the board. A highlighted card keeps its highlight wherever it goes, and highlights clear at the end of every turn. While you drag a card, your Deck and Life show TOP / BOTTOM markers (the half you're over lights up), the trash viewer has a Bottom deck tab under each card, and Look at top cards can send a card straight to the field.</span></div></li>
-              <li><span class="home-news-badge">NEW</span><div><strong>Deck Builder: pick several colours, Most used cards</strong><span>Click more than one colour on the wheel to see all of them at once (great for two-colour and rainbow leaders); the Set filter is gone. The bar above the deck has one Export/Import button (picture as PNG or copied to the clipboard, Import TXT List, Export TXT List), and Test hand, Most used cards and a cost Curve back from the newer layout. Saved Decks folders fold up, and the cards no longer cover the buttons above them.</span></div></li>
+              <li><span class="home-news-badge">NEW</span><div><strong>Unrestricted decks, AND / OR search, fits smaller screens</strong><span>Deck Builder: tick Unrestricted (next to Dual Leader) to put cards of any colour in a deck. The search box has AND and OR buttons, like Car D. Kaizoku's, in place of the Hide box. On smaller screens the whole site is drawn smaller (down to 75%) so it looks like it does on a big screen - Settings → Screen → Page size changes it. On the board, the side piles shrink with the board, so they match the cards. Replacing a card from a JSON import keeps its alt arts.</span></div></li>
+              <li><span class="home-news-badge old">EARLIER</span><div><strong>Board clean-up, highlights stay on their card</strong><span>The board's Tools sidebar fits without scrolling (Counter and Restand All are gone) and the side piles and token zone sit right next to the board. A highlighted card keeps its highlight wherever it goes, and highlights clear at the end of every turn. While you drag a card, your Deck and Life show TOP / BOTTOM markers (the half you're over lights up), the trash viewer has a Bottom deck tab under each card, and Look at top cards can send a card straight to the field.</span></div></li>
+              <li><span class="home-news-badge old">EARLIER</span><div><strong>Deck Builder: pick several colours, Most used cards</strong><span>Click more than one colour on the wheel to see all of them at once (great for two-colour and rainbow leaders); the Set filter is gone. The bar above the deck has one Export/Import button (picture as PNG or copied to the clipboard, Import TXT List, Export TXT List), and Test hand, Most used cards and a cost Curve back from the newer layout. Saved Decks folders fold up, and the cards no longer cover the buttons above them.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Bigger cards, snugger deck, easier Send to</strong><span>Deck Builder: the "Bigger cards" switch now enlarges every card - the ones you search and the ones in your deck ("Lock deck size" is now "Lock deck height"). Your deck's cards sit closer together, so more fit in a row, and the leader slot stays beside them. On the board, the deck/trash viewer's Send to list stays open while you move onto it.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Folders in the deck picker, Trash → Field</strong><span>Multiplayer's Pick a deck: a New folder tile at the end, Hide/Show on each folder, and drag a deck onto a folder's name to file it. On the board, a card in your trash can go straight to the field: Send to → Field → Stage or Character slot.</span></div></li>
               <li><span class="home-news-badge old">EARLIER</span><div><strong>Delete cards by card number</strong><span>Owners can clear a whole set out of their collection: Edit collection → Delete cards by card number, type the start of the numbers (like NTDO) and it finds every match, whatever the numbers after it.</span></div></li>
-              <li><span class="home-news-badge old">EARLIER</span><div><strong>Offer a draw, or play friendly</strong><span>In an online game, the sidebar has 🤝 Offer a draw and Make it friendly. If your opponent accepts, a draw ends the game; a friendly game carries on. Either way it won’t count on your record or rating. (Not in tournament games.)</span></div></li>
           </section>
 
         </div>
@@ -155,6 +192,26 @@
               chat name everywhere. Change it, your password, or your username here.
             </p>
             <div id="accountSettings" class="account-settings"></div>
+          </section>
+
+          <section class="settings-group" aria-label="Screen settings">
+            <h2>Screen</h2>
+            <p class="settings-group-note">
+              How big the site is drawn. Saved on this device only.
+            </p>
+            <div class="settings-row page-size-setting">
+              <span>
+                <strong>Page size</strong>
+                <small>Auto draws the site smaller on smaller screens (down to 75%, like zooming your browser out) and at 100% on big screens. The game board always fits itself to the window. <b id="pageSizeNow"></b></small>
+              </span>
+              <select id="setPageSize" aria-label="Page size">
+                <option value="auto">Auto</option>
+                <option value="1">100%</option>
+                <option value="0.9">90%</option>
+                <option value="0.8">80%</option>
+                <option value="0.75">75%</option>
+              </select>
+            </div>
           </section>
 
           <section class="settings-group" aria-label="Turn automation settings">
@@ -307,7 +364,11 @@
           <aside class="filter-stack">
             <button class="tip-button" id="showSearchTips" type="button" title="Search tips">i</button>
             <input id="searchInput" type="search" placeholder="Search cards">
-            <input id="excludeInput" type="search" placeholder="Hide cards with…" aria-label="Hide cards with these words" title="Hides the cards this finds. Same rules as the search box; press Enter." autocomplete="off">
+            <!-- AND / OR (v304, like Car D. Kaizoku's search): type && or || into the search box. -->
+            <div class="search-ops" role="group" aria-label="Search operators">
+              <button type="button" class="ghost search-op" data-search-op="&amp;&amp;" title="AND: a card must match both sides. Types &amp;&amp; into the search box.">AND</button>
+              <button type="button" class="ghost search-op" data-search-op="||" title="OR: a card can match either side. Types || into the search box.">OR</button>
+            </div>
             <button class="red-button" id="runSearch" type="button">Search</button>
             <button type="button" class="red-button" id="resetFilters">Reset</button>
             <input id="filterQuick" type="hidden">
@@ -412,6 +473,9 @@
                   </label>
                   <label class="deck-size-toggle" title="Dual Leader format: choose 2 leaders and build from BOTH their colour pools">
                     <input type="checkbox" id="dualLeaderToggle"> Dual Leader
+                  </label>
+                  <label class="deck-size-toggle" title="Unrestricted: put cards of ANY colour in this deck, whatever your leader's colours are">
+                    <input type="checkbox" id="unrestrictedToggle"> Unrestricted
                   </label>
                 </div>
                 <!-- "Choose exactly 1 leader" etc.: a small note in the bar, not a row of its own. -->
@@ -1217,11 +1281,10 @@
       <li><code>[exact phrase]</code> matches an exact phrase.</li>
       <li><code>1..5</code> searches a number range across cost, power, counter, and life.</li>
       <li>Leader cost uses starting life for leader cards.</li>
-      <li>The second box hides the cards it finds, using these same rules. Leave it empty to hide nothing.</li>
+      <li>The <b>AND</b> and <b>OR</b> buttons beside the search box type <code>&amp;&amp;</code> and <code>||</code> for you.</li>
     </ul>
     <p><strong>Examples:</strong></p>
     <p><code>luffy &amp;&amp; red</code>, <code>[animal]</code>, <code>2..4</code>, <code>(luffy &amp;&amp; 1..3) || (zoro &amp;&amp; red)</code></p>
-    <p>To hide any of several words, put <code>||</code> between them: <code>blocker || rush</code></p>
     <button type="button" id="closeSearchTips">Close</button>
   </dialog>
 
@@ -1372,15 +1435,15 @@
     </form>
   </dialog>
 
-  <script src="js/version.js?v=303"></script>
+  <script src="js/version.js?v=304"></script>
   <script src="js/rotate-prompt.js"></script>
   <script src="js/auth-ui.js?v=267"></script>
-  <script src="js/boardBackground.js?v=2"></script>
+  <script src="js/boardBackground.js?v=3"></script>
   <script src="js/cards/cardCollections.js?v=draft-1"></script>
   <script src="js/cards/decks.js?v=creation-13"></script>
   <script src="js/manual-play.js?v=manual-28"></script>
-  <script src="app.js?v=creation-170"></script>
-  <script src="js/deck-v2.js?v=deckv2-13"></script>
+  <script src="app.js?v=creation-171"></script>
+  <script src="js/deck-v2.js?v=deckv2-14"></script>
   <script>
     // Home-page Turn Automation settings. Persists to localStorage under the
     // same key self.js reads at the start of each turn (getTurnAutomationSettings).

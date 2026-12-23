@@ -339,6 +339,9 @@ const state = {
   // BOTH their colour pools (union). leaderId2 is the second leader.
   dualLeader: false,
   leaderId2: "",
+  // Unrestricted (v304): this deck may use cards of ANY colour, whatever the
+  // leader's colours are. Saved with the deck, like Dual Leader.
+  unrestricted: false,
   deck: {},
   // Token types this deck makes available in game. Deliberately a separate list
   // from `deck` so tokens never count toward the 50-card main deck, have no copy
@@ -393,6 +396,7 @@ const el = {
   leaderSlot: document.querySelector("#leaderSlot"),
   leaderSlot2: document.querySelector("#leaderSlot2"),
   dualLeaderToggle: document.querySelector("#dualLeaderToggle"),
+  unrestrictedToggle: document.querySelector("#unrestrictedToggle"),
   deckList: document.querySelector("#deckList"),
   exportDeck: document.querySelector("#exportDeck"),
   exportDeckImage: document.querySelector("#exportDeckImage"),
@@ -418,7 +422,6 @@ const el = {
   collectionHeading: document.querySelector("#collectionHeading"),
   collectionCountPill: document.querySelector("#collectionCountPill"),
   searchInput: document.querySelector("#searchInput"),
-  excludeInput: document.querySelector("#excludeInput"),
   filterQuick: document.querySelector("#filterQuick"),
   categoryFilter: document.querySelector("#categoryFilter"),
   colorFilter: document.querySelector("#colorFilter"),
@@ -5173,7 +5176,7 @@ function setupCustomImages() {
 }
 
 function openPlaymatStudioDialog(file = null) {
-  import("./js/playmatStudio.js?v=263")
+  import("./js/playmatStudio.js?v=264")
     .then(mod => mod.openPlaymatStudio({
       file,
       toast,
@@ -5664,6 +5667,7 @@ function loadSavedDeck() {
     state.leaderId = saved.leaderId || "";
     state.dualLeader = Boolean(saved.dualLeader);
     state.leaderId2 = saved.leaderId2 || "";
+    state.unrestricted = Boolean(saved.unrestricted);
     state.deck = saved.deck || {};
     state.tokens = Array.isArray(saved.tokens) ? saved.tokens : [];
     state.startingCards = Array.isArray(saved.startingCards) ? saved.startingCards : [];
@@ -5696,6 +5700,7 @@ function persistDraft() {
     leaderId: state.leaderId,
     dualLeader: state.dualLeader,
     leaderId2: state.leaderId2,
+    unrestricted: Boolean(state.unrestricted),
     deck: state.deck,
     tokens: state.tokens,
     startingCards: state.startingCards,
@@ -5833,6 +5838,7 @@ function currentDeckSnapshot() {
     leaderId: state.leaderId,
     dualLeader: state.dualLeader,
     leaderId2: state.leaderId2,
+    unrestricted: Boolean(state.unrestricted),
     deck: { ...state.deck },
     tokens: [...state.tokens],
     startingCards: state.startingCards.map(e => ({ ...e })),
@@ -5928,6 +5934,7 @@ function saveNamedDeck() {
     leaderId: state.leaderId,
     dualLeader: state.dualLeader,
     leaderId2: state.leaderId2,
+    unrestricted: Boolean(state.unrestricted),
     deck: state.deck,
     tokens: state.tokens,
     startingCards: state.startingCards,
@@ -6197,7 +6204,7 @@ function fillDeckCurveMenu() {
 window.ccOpenHandTester = () => {
   if (state.cardsLoading) { toast("Cards are still loading — try again in a moment."); return; }
   if (deckMainCount() < 5) { toast("Add at least 5 cards to your deck to test hands."); return; }
-  import("./js/handTester.js?v=1")
+  import("./js/handTester.js?v=2")
     .then(mod => mod.openHandTester({
       entries: () => deckEntries(),
       deckName: () => (el.deckName?.value || state.deckName || "").trim(),
@@ -6212,7 +6219,7 @@ window.ccOpenHandTester = () => {
 // Deck Builder "Popular cards": for a leader, the share of decks played online
 // that ran each card and their average copies (js/leaderStats.js, loaded on first use).
 window.ccOpenLeaderStats = () => {
-  import("./js/leaderStats.js?v=1")
+  import("./js/leaderStats.js?v=2")
     .then(mod => mod.openLeaderStats({
       leaderId: state.dualLeader ? "" : (state.leaderId || ""),
       cardFor: (id) => getCard(id) || null,
@@ -6908,6 +6915,7 @@ function loadNamedDeck(index) {
   state.leaderId = deck.leaderId || "";
   state.dualLeader = Boolean(deck.dualLeader);
   state.leaderId2 = deck.leaderId2 || "";
+  state.unrestricted = Boolean(deck.unrestricted);
   state.deck = deck.deck || {};
   state.tokens = Array.isArray(deck.tokens) ? deck.tokens : [];
   state.startingCards = Array.isArray(deck.startingCards) ? deck.startingCards : [];
@@ -7452,9 +7460,14 @@ function anyLeaderOmni() {
     || (state.dualLeader && getCard(state.leaderId2)?.omniLeader));
 }
 
+// No colour rule at all: the deck is Unrestricted, or a leader is the omni leader.
+function colorsUnrestricted() {
+  return Boolean(state.unrestricted) || anyLeaderOmni();
+}
+
 function canCardJoinLeader(card) {
   if (!getCard(state.leaderId)) return false;
-  if (anyLeaderOmni()) return true;
+  if (colorsUnrestricted()) return true;
   const leaderColors = activeLeaderColorSet();
   return card.colors?.some(color => leaderColors.has(color));
 }
@@ -7565,6 +7578,7 @@ function syncStartersToSavedDeck() {
   const saved = decks[i];
   const sameDeck = (saved.leaderId || "") === (state.leaderId || "")
     && Boolean(saved.dualLeader) === Boolean(state.dualLeader)
+    && Boolean(saved.unrestricted) === Boolean(state.unrestricted)
     && (saved.leaderId2 || "") === (state.leaderId2 || "")
     && deckSnapshotCount(saved.deck) === deckSnapshotCount(state.deck)
     && Object.keys(state.deck).every(id => (saved.deck?.[id] || 0) === state.deck[id]);
@@ -7616,7 +7630,7 @@ function autoFillDeck() {
 
   state.deck = {};
   const leaderColors = activeLeaderColorSet();
-  const omni = anyLeaderOmni();
+  const omni = colorsUnrestricted();
   const candidates = state.cards
     .filter(card => card.category !== "leader")
     .filter(card => omni || card.colors.some(color => leaderColors.has(color)))
@@ -7636,8 +7650,6 @@ function autoFillDeck() {
 
 function filteredCards() {
   const query = el.searchInput.value.trim();
-  // The second box works like the first, but hides what it finds.
-  const exclude = el.excludeInput?.value.trim() || "";
   const category = el.categoryFilter.value;
   // Several colours can be picked (v301): a card shows if it has ANY of them.
   const colors = (el.colorFilter.value || "").split(",").filter(Boolean);
@@ -7690,7 +7702,6 @@ function filteredCards() {
     }
 
     return (!query || evaluateSearchQuery(query, card, state.searchMode))
-      && (!exclude || !evaluateSearchQuery(exclude, card, state.searchMode, false))
       && (!category || card.category === category)
       && (!colors.length || colors.some(pick => card.colors.includes(pick)))
       && (!el.costFilter.value || String(displayCost(card)) === el.costFilter.value)
@@ -7704,7 +7715,7 @@ function filteredCards() {
       // "View all" lifts the restriction entirely, and the all-access omni leader
       // (every colour) can play anything.
       && (state.viewAll
-        || anyLeaderOmni()
+        || colorsUnrestricted()
         || !leader
         || card.category === "leader"
         || card.category === "token"
@@ -7776,8 +7787,49 @@ function searchableText(card) {
   ].join(" ").toLowerCase();
 }
 
+// Put " && " or " || " into the search box at the cursor (or in place of the
+// selected text), with one space either side, and leave the cursor after it.
+// Settings → Screen → Page size. "auto" (the default) lets index.html shrink
+// the page on smaller screens; a number fixes it. Kept on this device only.
+function setupPageSizeSetting() {
+  const select = document.getElementById("setPageSize");
+  if (!select) return;
+  let mode = "auto";
+  try { mode = localStorage.getItem("cc_page_zoom") || "auto"; } catch (_) {}
+  if (![...select.options].some(option => option.value === mode)) mode = "auto";
+  select.value = mode;
+  const note = document.getElementById("pageSizeNow");
+  const showNow = () => { if (note) note.textContent = `Now: ${Math.round(pageZoom() * 100)}%`; };
+  showNow();
+  select.addEventListener("change", () => {
+    try {
+      if (select.value === "auto") localStorage.removeItem("cc_page_zoom");
+      else localStorage.setItem("cc_page_zoom", select.value);
+    } catch (_) {}
+    if (typeof window.ccApplyPageZoom === "function") window.ccApplyPageZoom();
+    showNow();
+    queueDeckTableResize();
+  });
+  window.addEventListener("resize", showNow);
+}
+
+function insertSearchOperator(op) {
+  const input = el.searchInput;
+  if (!input || (op !== "&&" && op !== "||")) return;
+  const value = input.value;
+  const focused = document.activeElement === input;
+  const start = focused && input.selectionStart != null ? input.selectionStart : value.length;
+  const end = focused && input.selectionEnd != null ? input.selectionEnd : value.length;
+  const before = value.slice(0, start).replace(/\s+$/, "");
+  const after = value.slice(end).replace(/^\s+/, "");
+  const head = (before ? before + " " : "") + op + " ";
+  input.value = head + after;
+  input.focus();
+  try { input.setSelectionRange(head.length, head.length); } catch (_) { /* type=search may refuse */ }
+}
+
 // whenEmpty: the answer when there are no words to look for (blank, or only
-// operators). The exclude box passes false, so a half-typed search hides nothing.
+// operators).
 function evaluateSearchQuery(query, card, mode = "AND", whenEmpty = true) {
   const tokens = tokenizeSearch(query);
   let index = 0;
@@ -7948,6 +8000,7 @@ function renderBuilder() {
 
   // Dual Leader: keep the toggle in sync and render the second leader slot.
   if (el.dualLeaderToggle) el.dualLeaderToggle.checked = state.dualLeader;
+  if (el.unrestrictedToggle) el.unrestrictedToggle.checked = Boolean(state.unrestricted);
   if (el.leaderSlot2) {
     el.leaderSlot2.hidden = !state.dualLeader;
     if (state.dualLeader) {
@@ -8089,14 +8142,17 @@ function openStartMenu(cardId, anchorEl) {
   document.body.appendChild(menu);
 
   // Anchor it under the ⚡ button, flipping up / clamping in if it would spill.
-  const rect = anchorEl.getBoundingClientRect();
+  const z = pageZoom();
+  const screenRect = anchorEl.getBoundingClientRect();
+  const rect = { left: screenRect.left / z, top: screenRect.top / z, bottom: screenRect.bottom / z };
+  const viewW = window.innerWidth / z, viewH = window.innerHeight / z;
   menu.style.position = "fixed";
   menu.style.zIndex = "10001";
   const mw = menu.offsetWidth;
   const mh = menu.offsetHeight;
-  let left = Math.min(rect.left, window.innerWidth - mw - 8);
+  let left = Math.min(rect.left, viewW - mw - 8);
   let top = rect.bottom + 6;
-  if (top + mh > window.innerHeight - 8) top = Math.max(8, rect.top - mh - 6);
+  if (top + mh > viewH - 8) top = Math.max(8, rect.top - mh - 6);
   menu.style.left = `${Math.max(8, left)}px`;
   menu.style.top = `${top}px`;
 
@@ -8181,7 +8237,7 @@ function updateDeckTableHeight() {
   if (!builderMain || !deckTable || !deckList || !board) return;
 
   const entries = deckEntries().length;
-  const deckListWidth = Math.max(1, deckList.getBoundingClientRect().width);
+  const deckListWidth = Math.max(1, deckList.getBoundingClientRect().width / pageZoom());
   // "Bigger cards" (classic layout): wider columns, taller rows.
   const bigCards = !document.documentElement.classList.contains("deck-v2")
     && !!document.querySelector(".builder-window.cards-big");
@@ -8205,11 +8261,19 @@ function updateDeckTableHeight() {
   const warningHeight = el.deckWarnings.children.length ? 38 : 0;
   const boardHeight = boardPadding + Math.max(148, visualRows * cardRowHeight + Math.max(0, visualRows - 1) * rowGap);
   const desired = Math.ceil(deckChrome + warningHeight + boardHeight);
-  const max = Math.floor(builderMain.getBoundingClientRect().height * 0.72);
+  const max = Math.floor(builderMain.getBoundingClientRect().height / pageZoom() * 0.72);
   const min = state.leaderId || entries ? 230 : 170;
   const height = Math.max(min, Math.min(desired, max));
 
   builderMain.style.setProperty("--deck-table-height", `${height}px`);
+}
+
+// The site-wide page zoom (index.html shrinks the page on smaller screens, v304).
+// Screen positions (getBoundingClientRect, mouse clientX/Y, innerWidth) are in
+// screen pixels; styles and layout sizes are in page pixels = screen / zoom.
+function pageZoom() {
+  const z = Number(window.ccPageZoom);
+  return z > 0 && z <= 4 ? z : 1;
 }
 
 // Card count per collection, so the picker tiles show how much is in each.
@@ -8487,7 +8551,9 @@ function renderCardGrid() {
       ? ""
       : !leader
         ? `Pick a leader to start — showing leaders only (${total} cards in all)`
-        : `${leader.name}'s colours only — clear the leader to switch (${total} cards in all)`;
+        : state.unrestricted
+          ? `Unrestricted — every colour can go in this deck (${total} cards in all)`
+          : `${leader.name}'s colours only — clear the leader to switch (${total} cards in all)`;
   }
 
   if (!cards.length) {
@@ -8709,7 +8775,7 @@ async function openTypeGuesser(slug) {
   if (!slug) return;
   let tool, library;
   try {
-    [tool, library] = await Promise.all([import("./js/typeGuessTool.js?v=2"), getCardLibrary()]);
+    [tool, library] = await Promise.all([import("./js/typeGuessTool.js?v=3"), getCardLibrary()]);
   } catch (error) {
     toast("The types scanner couldn't load. Check your connection and try again.");
     return;
@@ -8740,7 +8806,7 @@ async function autoGuessTypesFor(storageKeys) {
     const wanted = new Set((storageKeys || []).filter(Boolean));
     const cards = state.cards.filter(card => wanted.has(card.__storageKey) && !card.type && !card.typeGuess && !card.donCard);
     if (!cards.length) return;
-    const [tool, library] = await Promise.all([import("./js/typeGuessTool.js?v=2"), getCardLibrary()]);
+    const [tool, library] = await Promise.all([import("./js/typeGuessTool.js?v=3"), getCardLibrary()]);
     if (!library || !library.saveTypeGuesses) return;
     const results = await tool.scanCards({
       cards,
@@ -10635,12 +10701,12 @@ function bindEvents() {
     }
   });
 
-  el.excludeInput?.addEventListener("keydown", event => {
-    if (event.key === "Enter") renderCardGrid();
-  });
-  // Emptying the box (its x button, say) brings the hidden cards straight back.
-  el.excludeInput?.addEventListener("input", () => {
-    if (!el.excludeInput.value) renderCardGrid();
+  // AND / OR buttons (v304, like Car D. Kaizoku's): type && or || into the
+  // search box where the cursor is. mousedown keeps the box focused, so the
+  // cursor position is still known when the click lands.
+  document.querySelectorAll("[data-search-op]").forEach(button => {
+    button.addEventListener("mousedown", event => event.preventDefault());
+    button.addEventListener("click", () => insertSearchOperator(button.dataset.searchOp));
   });
 
   el.runSearch.addEventListener("click", () => {
@@ -10818,6 +10884,28 @@ function bindEvents() {
     saveDeck();
   });
 
+  // Unrestricted: any colour may go in the deck. Turning it off takes out the
+  // cards that don't match the leader(s) - asks first when there are some.
+  el.unrestrictedToggle?.addEventListener("change", event => {
+    if (event.target.checked) {
+      state.unrestricted = true;
+      saveDeck();
+      return;
+    }
+    state.unrestricted = false;
+    const off = getCard(state.leaderId)
+      ? Object.keys(state.deck).filter(id => { const card = getCard(id); return card && !canCardJoinLeader(card); })
+      : [];
+    const copies = off.reduce((sum, id) => sum + (state.deck[id] || 0), 0);
+    if (copies && !confirm(`Turn off Unrestricted? ${copies} card${copies === 1 ? "" : "s"} that ${copies === 1 ? "doesn't" : "don't"} match your leader's colours will be taken out of this deck.`)) {
+      state.unrestricted = true;
+      event.target.checked = true;
+      return;
+    }
+    pruneDeckForLeader();
+    saveDeck();
+  });
+
   el.allowAnyDeckSize?.addEventListener("change", () => {
     try { localStorage.setItem(ALLOW_ANY_DECK_SIZE_KEY, el.allowAnyDeckSize.checked ? "1" : "0"); } catch (e) {}
     syncPush(ALLOW_ANY_DECK_SIZE_KEY);
@@ -10877,14 +10965,14 @@ function bindEvents() {
     // the size is applied and saved.
     let dragging = false;
     const clampH = (h) => {
-      const mainH = main.getBoundingClientRect().height || 600;
+      const mainH = (main.getBoundingClientRect().height / pageZoom()) || 600;
       return Math.max(90, Math.min(mainH - 90, h));
     };
     const onMove = (e) => {
       if (!dragging) return;
       if (e.cancelable) e.preventDefault();
       const y = e.touches ? e.touches[0].clientY : e.clientY;
-      deckH = Math.round(clampH(main.getBoundingClientRect().bottom - y));
+      deckH = Math.round(clampH((main.getBoundingClientRect().bottom - y) / pageZoom()));
       applyVar();
     };
     const onUp = () => {
@@ -10962,9 +11050,9 @@ function bindEvents() {
     renderCardGrid();
   });
   setupCustomImages();
+  setupPageSizeSetting();
   el.resetFilters.addEventListener("click", () => {
     el.searchInput.value = "";
-    if (el.excludeInput) el.excludeInput.value = "";
     el.filterQuick.value = "";
     el.categoryFilter.value = "";
     el.colorFilter.value = "";
@@ -10978,7 +11066,6 @@ function bindEvents() {
   });
   el.clearSearch?.addEventListener("click", () => {
     el.searchInput.value = "";
-    if (el.excludeInput) el.excludeInput.value = "";
     el.filterQuick.value = "";
     renderCardGrid();
   });
@@ -11560,7 +11647,7 @@ function renderUntapReview() {
       ? `<div class="untap-dup">
            <span class="untap-dup-tag">Already in pool</span>
            <label><input type="radio" name="untap-dup-${index}" value="skip" ${entry.action === "skip" ? "checked" : ""}> Skip</label>
-           <label><input type="radio" name="untap-dup-${index}" value="replace" ${entry.action === "replace" ? "checked" : ""}> Replace</label>
+           <label title="Replaces the card with this one. Its alt arts are kept."><input type="radio" name="untap-dup-${index}" value="replace" ${entry.action === "replace" ? "checked" : ""}> Replace</label>
          </div>`
       : "";
 
@@ -11695,7 +11782,7 @@ function setAllUntapIncluded(included) {
 }
 
 async function runUntapImport() {
-  const summary = { imported: 0, replaced: 0, skipped: 0, invalid: 0, failed: 0, deviceOnly: 0 };
+  const summary = { imported: 0, replaced: 0, skipped: 0, invalid: 0, failed: 0, deviceOnly: 0, altsKept: 0, altsUnread: [] };
   const toImport = [];
 
   untapReview.entries.forEach(entry => {
@@ -11765,6 +11852,25 @@ async function runUntapImport() {
       card = { ...card, id: entry.dup.id };
     }
 
+    // Replacing a card (a new picture, say) used to wipe its alt arts: the JSON
+    // never has them, and the card was saved exactly as the file said (v304 fix).
+    // Keep the alt arts the card already has, unless the file brings its own.
+    if (entry.dup && entry.action === "replace") {
+      const incoming = (Array.isArray(card.altArts) ? card.altArts : []).filter(Boolean);
+      if (!incoming.length) {
+        const kept = await storedAltArtsOf(entry.dup);
+        if (kept === null) {
+          // Couldn't read them just now: leave the old card alone rather than lose them.
+          summary.altsUnread.push(card.name || card.cardNumber || "Unnamed card");
+          continue;
+        }
+        if (kept.length) {
+          card = { ...card, altArts: kept, altArt: kept[0] };
+          summary.altsKept++;
+        }
+      }
+    }
+
     [card] = await compressImportedCardImages([card]);
     const ok = await publishSingleCard(card);
     if (!ok) { summary.failed++; continue; }
@@ -11786,6 +11892,26 @@ async function runUntapImport() {
   autoGuessTypesFor(savedKeys);   // in the background
 }
 
+// The alt arts a card in the pool already has. The pool copy can hold them as
+// links, or only know HOW MANY there are (__altCount) - then the stored card is
+// read. null = they exist but couldn't be read (offline?).
+async function storedAltArtsOf(card) {
+  if (!card) return [];
+  const listOf = (c) => (Array.isArray(c?.altArts) ? c.altArts
+    : (c?.altArts && typeof c.altArts === "object") ? Object.values(c.altArts)
+    : (c?.altArt ? [c.altArt] : [])).filter(Boolean);
+  const inMemory = listOf(card);
+  const expected = Number(card.__altCount) || 0;
+  if (!expected || !card.__storageKey) return inMemory;
+  try {
+    const library = await getCardLibrary();
+    const stored = library && library.getCachedCard ? await library.getCachedCard(card.__storageKey) : null;
+    return stored ? listOf(stored) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function showUntapSummary(summary) {
   const list = untapEl.untapSummaryList;
   if (list) {
@@ -11799,6 +11925,9 @@ function showUntapSummary(summary) {
     const blocked = Array.isArray(summary.imageBlocked) ? summary.imageBlocked : [];
     if (blocked.length) rows.push(["NOT imported (picture link expires)", blocked.length]);
     if (summary.failed) rows.push(["Failed to save", summary.failed]);
+    if (summary.altsKept) rows.push(["Alt arts kept on replaced cards", summary.altsKept]);
+    const altsUnread = Array.isArray(summary.altsUnread) ? summary.altsUnread : [];
+    if (altsUnread.length) rows.push(["NOT replaced (alt arts couldn't be loaded)", altsUnread.length]);
     list.innerHTML = rows
       .map(([label, count]) => `<li><span>${label}</span><strong>${count}</strong></li>`)
       .join("");

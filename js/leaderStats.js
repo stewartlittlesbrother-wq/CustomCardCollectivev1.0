@@ -13,7 +13,7 @@ function injectStyles() {
     style.id = "lsStyles";
     style.textContent = `
 .ls-overlay { position: fixed; inset: 0; z-index: 2147483200; display: grid; place-items: center; background: rgba(0,0,0,.62); padding: 16px; }
-.ls-dialog { width: min(680px, 96vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px;
+.ls-dialog { width: min(680px, calc(96vw / var(--page-zoom, 1))); max-height: calc(90vh / var(--page-zoom, 1)); display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 14px;
   background: var(--surface, #101614); color: var(--ink, #f3f8f5); border: 1px solid var(--line, #263029); box-shadow: var(--shadow, 0 20px 60px rgba(0,0,0,.5)); }
 .ls-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .ls-head h2 { margin: 0; font-size: 1.1rem; flex: 1 1 auto; }

@@ -218,9 +218,11 @@
         document.body.appendChild(pop);
 
         // Keep it on screen.
+        // Screen pixels -> page pixels when the main site is zoomed (v304).
+        const z = Number(window.ccPageZoom) > 0 ? Number(window.ccPageZoom) : 1;
         const box = pop.getBoundingClientRect();
-        pop.style.left = `${Math.max(8, Math.min(x, window.innerWidth - box.width - 8))}px`;
-        pop.style.top = `${Math.max(8, Math.min(y, window.innerHeight - box.height - 8))}px`;
+        pop.style.left = `${Math.max(8, Math.min(x / z, (window.innerWidth - box.width) / z - 8))}px`;
+        pop.style.top = `${Math.max(8, Math.min(y / z, (window.innerHeight - box.height) / z - 8))}px`;
 
         const close = () => {
             pop.remove();

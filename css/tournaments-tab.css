@@ -53,7 +53,7 @@ html.touch-device #tournamentsView.view.active { overflow: visible; }
 }
 #tournamentsView .tn-head h1 {
   margin: 0;
-  font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+  font-size: clamp(1.9rem, calc(3.4vw / var(--page-zoom, 1)), 2.6rem);
   letter-spacing: -.02em;
 }
 #tournamentsView .tn-sub { margin: 6px 0 0; color: var(--muted); max-width: 560px; line-height: 1.5; }
@@ -349,7 +349,7 @@ html.touch-device #tournamentsView.view.active { overflow: visible; }
   border: 1px solid rgba(77, 255, 158, .5);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
   font-weight: 700;
-  max-width: 90vw;
+  max-width: calc(90vw / var(--page-zoom, 1));
 }
 #tournamentsView .tn-toast.error { border-color: rgba(224, 85, 90, .7); color: #ffb3b3; }
 @media (max-width: 720px) {
